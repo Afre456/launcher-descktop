@@ -10,9 +10,9 @@ const send = (name) => (...args) => { ipcRenderer.send('native:async', name, arg
 const api = {};
 ['apps', 'launch', 'launchEmu', 'exists', 'dbQuery', 'dbExec', 'dbBatch', 'dbInfo',
  'openUrl', 'dirName', 'folderName', 'listRoms', 'storageInfo', 'clearImages',
- 'installedPkgs', 'version', 'appCount', 'pcGet', 'pcSet', 'pcAct'].forEach((n) => { api[n] = sync(n); });
+ 'installedPkgs', 'version', 'appCount', 'pcGet', 'pcSet', 'pcAct', 'browse', 'dirGet', 'dirSet', 'dirClear', 'gameDirs', 'gameDirAdd', 'gameDirDel'].forEach((n) => { api[n] = sync(n); });
 ['request', 'saveFile', 'openFile', 'pickDir', 'pickFolder', 'pickRom',
- 'cover', 'search', 'pickImage'].forEach((n) => { api[n] = send(n); });
+ 'cover', 'search', 'pickImage', 'nativePick'].forEach((n) => { api[n] = send(n); });
 api.platform = process.platform;
 
 contextBridge.exposeInMainWorld('Native', api);

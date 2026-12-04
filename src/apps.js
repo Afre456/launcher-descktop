@@ -91,6 +91,10 @@ async function mainExe(dir, folderName) {
   return best;
 }
 
+let extraRoots = [];
+function setExtraRoots(list) { extraRoots = (Array.isArray(list) ? list : []).filter(Boolean); }
+
+let drvCache = { t: 0, list: null };
 async function existingDrives() {
   const out = [];
   const letters = 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -114,6 +118,9 @@ async function scanGameFolders() {
       const p = path.join(d, g);
       try { if ((await fsp.stat(p)).isDirectory()) roots.push(p); } catch (e) { /* não existe */ }
     }
+  }
+  for (const x of extraRoots) {
+    try { if ((await fsp.stat(x)).isDirectory() && !roots.some((r) => r.toLowerCase() === x.toLowerCase())) roots.push(x); } catch (e) { /* não existe */ }
   }
   const out = [];
   for (const root of roots) {
@@ -308,6 +315,55 @@ async function listApps(force) {
   return cache || refresh();
 }
 
+
+// ---------- navegador de pastas: discos e atalhos ----------
+async function drives() {
+  if (drvCache.list && Date.now() - drvCache.t < 30000) return drvCache.list;
+  let list = [];
+  if (isWin) {
+    list = (await existingDrives()).map((d) => ({ n: 'Disco ' + d.slice(0, 2), p: d }));
+  } else {
+    list.push({ n: isMac ? 'Macintosh HD' : 'Sistema (/)', p: '/' });
+    const bases = isMac ? ['/Volumes'] : ['/mnt', '/media', '/run/media'];
+    for (const b of bases) {
+      let ents = [];
+      try { ents = await fsp.readdir(b, { withFileTypes: true }); } catch (e) { continue; }
+      for (const e of ents) {
+        if (!e.isDirectory() && !e.isSymbolicLink()) continue;
+        const p = path.join(b, e.name);
+        if (b === '/media' || b === '/run/media') {
+          let sub = [];
+          try { sub = await fsp.readdir(p, { withFileTypes: true }); } catch (x) { continue; }
+          sub.filter((q) => q.isDirectory()).forEach((q) => list.push({ n: q.name, p: path.join(p, q.name) }));
+        } else if (!(isMac && e.name === 'Macintosh HD')) list.push({ n: e.name, p });
+      }
+    }
+  }
+  drvCache = { t: Date.now(), list };
+  return list;
+}
+
+async function quickPlaces() {
+  const out = [];
+  const seen = new Set();
+  const push = (n, p) => { const k = p.toLowerCase(); if (!seen.has(k)) { seen.add(k); out.push({ n, p }); } };
+  const isDir = async (p) => { try { return (await fsp.stat(p)).isDirectory(); } catch (e) { return false; } };
+  if (isWin) {
+    const extra = ['Program Files', 'Program Files (x86)', 'SteamLibrary\\steamapps\\common', 'Steam\\steamapps\\common'];
+    for (const d of (await drives()).map((x) => x.p)) {
+      for (const g of GAME_DIRS.concat(extra)) {
+        const p = path.join(d, g);
+        if (await isDir(p)) push(g.split('\\').pop() + ' (' + d.slice(0, 2) + ')', p);
+      }
+    }
+  } else {
+    for (const g of ['Games', 'Jogos']) { const p = path.join(os.homedir(), g); if (await isDir(p)) push(g, p); }
+  }
+  for (const r of steamRoots()) { const c = path.join(r, 'steamapps', 'common'); if (await isDir(c)) push('Steam · common', c); }
+  for (const x of extraRoots) push(path.basename(x) || x, x);
+  return out.slice(0, 30);
+}
+
 // ---------- abrir ----------
 function exists(p) {
   if (!p) return false;
@@ -397,4 +453,4 @@ async function launchEmu(emu, mode, uri, romPath, template) {
 // Quantidade de programas já encontrados, sem esperar a varredura (-1 = ainda procurando).
 function count() { return cache ? cache.length : -1; }
 
-module.exports = { listApps, refresh, exists, launch, launchEmu, splitArgs, sleep, count };
+module.exports = { listApps, refresh, exists, launch, launchEmu, splitArgs, sleep, count, setExtraRoots, drives, quickPlaces };

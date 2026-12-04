@@ -94,3 +94,8 @@ body.noclock #clock,body.nobat .bat{display:none}
   .st-wrap.searching .st-sec.hit .st-title{font-size:20px}
   .st-wrap.searching .st-sum{display:none}
 }
+
+.sbh{font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);margin:22px 4px 10px}
+.sbh:first-child{margin-top:4px}
+.dirc{display:flex;gap:8px;align-items:center;min-width:0;justify-content:flex-end;flex-wrap:wrap}
+.dirc .tag{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

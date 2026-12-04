@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { Db } = require('./db');
+const fsp = fs.promises;
 const Apps = require('./apps');
 const Img = require('./images');
 
@@ -154,6 +155,48 @@ const PCACT = {
 };
 function afterLaunch(ok) { if (ok && prefs.minOnLaunch && win && !win.isDestroyed()) win.minimize(); }
 
+
+// ---------- pastas por tipo + navegador de pastas ----------
+const dirKey = (tag) => (tag === 'rom_all' ? 'roms' : 'dir_' + tag);
+const romDirFor = (tag) => (tag && prefs[dirKey(tag)]) || prefs.roms || '';
+const HIDE_NAMES = /^(\$recycle\.bin|system volume information|\$winreagent|recovery|config\.msi|found\.\d+)$/i;
+
+async function diskInfo(p) {
+  try { const st = await fsp.statfs(p); return { free: st.bavail * st.bsize, total: st.blocks * st.bsize }; } catch (e) { return {}; }
+}
+
+async function browseRoot() {
+  const places = [];
+  const g = (k) => { try { return app.getPath(k); } catch (e) { return ''; } };
+  [['Área de trabalho', 'desktop', 'desk'], ['Documentos', 'documents', 'doc'], ['Downloads', 'downloads', 'dl'], ['Vídeos', 'videos', 'vid'], ['Pasta pessoal', 'home', 'home']]
+    .forEach(([n, k, ic]) => { const p = g(k); if (p && fs.existsSync(p)) places.push({ n, p, k: ic }); });
+  const drv = await Apps.drives();
+  const drives = await Promise.all(drv.map(async (d) => Object.assign({}, d, await diskInfo(d.p))));
+  const games = await Apps.quickPlaces();
+  return { ok: true, path: '', roots: true, places, drives, games, sep: path.sep };
+}
+
+async function browse(p) {
+  p = String(p || '');
+  if (!p) return browseRoot();
+  const full = path.resolve(p);
+  let ents;
+  try { ents = await fsp.readdir(full, { withFileTypes: true }); } catch (e) {
+    return { ok: false, path: full, error: e.code === 'ENOENT' ? 'Pasta não encontrada' : e.code === 'EACCES' || e.code === 'EPERM' ? 'Sem permissão para abrir esta pasta' : 'Não foi possível abrir esta pasta' };
+  }
+  let list = ents.filter((e) => !(HIDE_NAMES.test(e.name) || (process.platform !== 'win32' && e.name.startsWith('.'))));
+  const truncated = list.length > 3000;
+  list = list.slice(0, 3000);
+  const out = list.map((e) => ({ n: e.name, d: e.isDirectory() || (e.isSymbolicLink() && isDirSync(path.join(full, e.name))), s: 0 }));
+  if (out.length <= 1200) {
+    await Promise.all(out.map(async (o) => { if (!o.d) { try { o.s = (await fsp.stat(path.join(full, o.n))).size; } catch (e) { /* ignora */ } } }));
+  }
+  out.sort((a, b) => (a.d === b.d ? a.n.localeCompare(b.n, undefined, { numeric: true, sensitivity: 'base' }) : a.d ? -1 : 1));
+  const parent = path.dirname(full) !== full ? path.dirname(full) : '';
+  return { ok: true, path: full, parent, sep: path.sep, entries: out, truncated };
+}
+function isDirSync(p) { try { return fs.statSync(p).isDirectory(); } catch (e) { return false; } }
+
 // ---------- ponte Native ----------
 function trustedSender(e) {
   try { return e.senderFrame && e.senderFrame.url.startsWith(pathToFileURL(INDEX).href); } catch (err) { return false; }
@@ -194,12 +237,32 @@ const SYNC = {
     shell.openExternal(u).catch(() => {});
     return true;
   },
-  dirName(tag) { return baseName(prefs['dir_' + tag]); },
-  folderName() { return baseName(prefs.roms); },
-  listRoms() {
+  dirName(tag) { return baseName(prefs[dirKey(tag)]); },
+  folderName(tag) { return baseName(romDirFor(tag)); },
+  listRoms(tag) {
     const out = [];
-    if (prefs.roms) walkRoms(prefs.roms, 0, out);
+    const dir = romDirFor(tag);
+    if (dir) walkRoms(dir, 0, out);
     return JSON.stringify(out);
+  },
+  async browse(p) { try { return JSON.stringify(await browse(p)); } catch (e) { return JSON.stringify({ ok: false, path: String(p || ''), error: 'Não foi possível abrir esta pasta' }); } },
+  dirGet(tag) { return prefs[dirKey(tag)] || ''; },
+  dirSet(tag, p) {
+    try { if (!fs.statSync(p).isDirectory()) return 'não é uma pasta'; } catch (e) { return 'pasta não encontrada'; }
+    setPref(dirKey(tag), p);
+    return 'ok';
+  },
+  dirClear(tag) { setPref(dirKey(tag), ''); return 'ok'; },
+  gameDirs() { return JSON.stringify(Array.isArray(prefs.gamedirs) ? prefs.gamedirs : []); },
+  gameDirAdd(p) {
+    try { if (!fs.statSync(p).isDirectory()) return 'não é uma pasta'; } catch (e) { return 'pasta não encontrada'; }
+    const l = Array.isArray(prefs.gamedirs) ? prefs.gamedirs.slice() : [];
+    if (!l.some((x) => x.toLowerCase() === p.toLowerCase())) l.push(p);
+    setPref('gamedirs', l); Apps.setExtraRoots(l); Apps.listApps(true); return 'ok';
+  },
+  gameDirDel(p) {
+    const l = (Array.isArray(prefs.gamedirs) ? prefs.gamedirs : []).filter((x) => x.toLowerCase() !== String(p).toLowerCase());
+    setPref('gamedirs', l); Apps.setExtraRoots(l); Apps.listApps(true); return 'ok';
   },
   storageInfo() {
     let n = 0;
@@ -255,6 +318,11 @@ const ASYNC = {
       if (b.length > 8 * 1024 * 1024) err = 'arquivo muito grande'; else txt = b.toString('utf8');
     } catch (e) { err = e.message || 'erro'; }
     runJs('window.onOpened(' + q(path.basename(p)) + ',' + q(txt) + ',' + q(err) + ')');
+  },
+
+  async nativePick(id, mode, start) {
+    const r = await dialog.showOpenDialog(win, { properties: [mode === 'file' ? 'openFile' : 'openDirectory'], defaultPath: start || undefined });
+    runJs('window.onNativePick(' + Number(id) + ',' + q(r.canceled || !r.filePaths[0] ? '' : r.filePaths[0]) + ')');
   },
 
   async pickDir(tag) {
@@ -335,6 +403,7 @@ app.whenReady().then(() => {
   fs.mkdirSync(udir, { recursive: true });
   db = new Db(path.join(udir, 'vortex.db'));
   if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
+  Apps.setExtraRoots(prefs.gamedirs || []);
   Apps.refresh(); // varre os programas em segundo plano
   createWindow();
   if (prefs.tray) setTray(true);

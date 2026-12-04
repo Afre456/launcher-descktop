@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 var $=function(s){return document.querySelector(s)};
-function sheetOpen(){return !!document.querySelector("#sheet.open,#csheet.open,#lsheet.open,#msheet.open,#vsheet.open,#rsheet.open,#asheet.open")}
+function sheetOpen(){return !!document.querySelector("#fb.open,#sheet.open,#csheet.open,#lsheet.open,#msheet.open,#vsheet.open,#rsheet.open,#asheet.open")}
 function key(k){document.dispatchEvent(new KeyboardEvent("keydown",{key:k,bubbles:true}))}
 function back(){return window.onBack?window.onBack():false}
 

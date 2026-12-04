@@ -100,6 +100,7 @@ input[type=range]{width:100%}
 <link rel="stylesheet" href="css/gamehub.css">
 <link rel="stylesheet" href="css/desktop.css">
 <link rel="stylesheet" href="css/themes.css">
+<link rel="stylesheet" href="css/filebrowser.css">
 <script src="js/db.js"></script>
 </head>
 <body>
@@ -423,14 +424,25 @@ $("#be").onclick=function(){if(!isApp){toast("Disponível só no aplicativo");re
   a.sort(function(x,y){return x.name.localeCompare(y.name)});
   openList("Escolha o emulador",a.map(function(x){return{n:x.name,p:x.pkg,i:x.icon,d:x.disk,s:x.dir}}),function(i){
     var k="custom";for(var p in PRE)if(PRE[p].re.test(i.n))k=p;
-    $("#fe").value=k;$("#fep").value=i.p;if(PRE[k]){$("#fem").value=PRE[k].mode;$("#fec").value=PRE[k].comp;$("#fex").value=PRE[k].extra}showAdv()})};
+    $("#fe").value=k;$("#fep").value=i.p;if(PRE[k]){$("#fem").value=PRE[k].mode;$("#fec").value=PRE[k].comp;$("#fex").value=PRE[k].extra}showAdv()},
+    [{t:"Procurar no computador…",f:function(){$("#lsheet").classList.remove("open");
+      FB.pick({mode:"file",title:"Escolher o emulador",exts:["exe","lnk","bat","appimage","sh"],extLabel:"Só programas",cb:function(p,n){var k="custom";for(var q in PRE)if(PRE[q].re.test(n))k=q;$("#fe").value=k;$("#fep").value=p;if(PRE[k]){$("#fem").value=PRE[k].mode;$("#fec").value=PRE[k].comp;$("#fex").value=PRE[k].extra}showAdv()}})}}])};
 function setRom(r){tmp.rom=r;$("#br").textContent="Jogo: "+r.name+" ✓"}
+var ROMT={yuzu:["rom_switch","Nintendo Switch"],ppsspp:["rom_psp","PSP"],nether:["rom_ps2","PlayStation 2"],duck:["rom_ps1","PlayStation 1"]};
+function romCfg(){var t=ROMT[$("#fe").value];return t||["rom_all","Geral"]}
+function romFolder(tg,after){
+  var cur="";try{cur=Native.dirGet(tg)||Native.dirGet("rom_all")||""}catch(e){}
+  FB.pick({mode:"dir",title:"Pasta das ROMs · "+romCfg()[1],sub:"Escolha a pasta onde ficam os jogos deste console",start:cur,cb:function(p){Native.dirSet(tg,p);toast("Pasta salva");if(after)after()}})}
+function romBrowse(){
+  var tg=romCfg()[0],cur="";try{cur=Native.dirGet(tg)||Native.dirGet("rom_all")||""}catch(e){}
+  FB.pick({mode:"file",title:"Escolher o jogo · "+romCfg()[1],start:cur,exts:FB.ROM_EXT,extLabel:"Só ROMs e discos",cb:function(p,n){setRom({uri:FB.fileUrl(p),path:p,name:n})}})}
 $("#br").onclick=function(){if(!isApp){toast("Disponível só no aplicativo");return}
-  var fn=Native.folderName();if(!fn){Native.pickFolder();return}
-  var r;try{r=JSON.parse(Native.listRoms())}catch(e){r=[]}
+  var tg=romCfg()[0],fn="";try{fn=Native.folderName(tg)}catch(e){}
+  if(!fn){romFolder(tg,function(){$("#br").click()});return}
+  var r;try{r=JSON.parse(Native.listRoms(tg))}catch(e){r=[]}
   r.sort(function(a,b){return a.name.localeCompare(b.name)});
-  openList("Pasta: "+fn,r.map(function(x){return{n:x.name,u:x.uri,p:x.path}}),function(i){setRom({uri:i.u,path:i.p,name:i.n})},
-    [{t:"Trocar pasta",f:function(){$("#lsheet").classList.remove("open");Native.pickFolder()}},{t:"Arquivo avulso",f:function(){$("#lsheet").classList.remove("open");Native.pickRom()}}])};
+  openList("ROMs · "+romCfg()[1]+" · "+fn,r.map(function(x){return{n:x.name,u:x.uri,p:x.path,s:x.path}}),function(i){setRom({uri:i.u,path:i.p,name:i.n})},
+    [{t:"Navegar pelas pastas",f:function(){$("#lsheet").classList.remove("open");romBrowse()}},{t:"Trocar pasta deste console",f:function(){$("#lsheet").classList.remove("open");romFolder(tg,function(){$("#br").click()})}}])};
 window.onFolder=function(){toast("Pasta salva");if(window.bpFolderCtx==="settings"){window.bpFolderCtx="";document.dispatchEvent(new Event("folderchange"));return}$("#br").click()};
 function step(d){var l=list(),i=l.map(function(g){return g.id}).indexOf(sel),j=i+d;if(i<0||j<0||j>=l.length)return;pick(l[j].id,true)}
 $("#bprev").onclick=function(){step(-1)};$("#bnext").onclick=function(){step(1)};
@@ -442,7 +454,9 @@ $("#kapp").onclick=function(){setKind("app")};$("#kemu").onclick=function(){setK
 $("#bap").onclick=function(){if(!isApp){toast("Disponível só no aplicativo");return}
   var a;try{a=JSON.parse(Native.apps())}catch(e){toast("Não foi possível ler os apps");return}
   a.sort(function(x,y){return x.name.localeCompare(y.name)});
-  openList("Escolha o app",a.map(function(x){return{n:x.name,p:x.pkg,i:x.icon,d:x.disk,s:x.dir}}),function(i){$("#fp").value=i.p;if(!$("#fn").value.trim())$("#fn").value=i.n})};
+  openList("Escolha o app",a.map(function(x){return{n:x.name,p:x.pkg,i:x.icon,d:x.disk,s:x.dir}}),function(i){$("#fp").value=i.p;if(!$("#fn").value.trim())$("#fn").value=i.n},
+    [{t:"Procurar no computador…",f:function(){$("#lsheet").classList.remove("open");
+      FB.pick({mode:"file",title:"Escolher o programa ou jogo",exts:["exe","lnk","bat","appimage","sh"],extLabel:"Só programas",cb:function(p,n){$("#fp").value=p;if(!$("#fn").value.trim())$("#fn").value=n.replace(/\.[^.]+$/,"")}})}}])};
 function setTab(k){ckind=k;$("#tc").classList.toggle("on",k==="cover");$("#tb").classList.toggle("on",k==="bg");$("#cg").className="grid"+(k==="bg"&&bgo==="l"?" gbg":"");$("#bgt").style.display=k==="bg"?"block":"none";if(k==="bg")updBgSt()}
 function runSearch(){
   var sg=localStorage.getItem("bp_key")||"",ti=localStorage.getItem("bp_tid")||"",ts=localStorage.getItem("bp_tsec")||"",hasT=!!(ti&&ts);
@@ -500,6 +514,7 @@ render();
 <script src="js/gamehub.js"></script>
 <script src="js/xbox.js"></script>
 <script src="js/nav.js"></script>
+<script src="js/filebrowser.js"></script>
 <script src="js/desktop.js"></script>
 </body>
 </html>

@@ -235,8 +235,7 @@ function secSobre(){
 function secJogos(){
   var g=gamesArr(),com=g.filter(function(x){return x.cover}).length,fav=g.filter(function(x){return x.fav}).length;
   var roms=hasN()&&Native.folderName?Native.folderName():"",ach=hasN()&&Native.dirName?Native.dirName("ach"):"";
-  var b=row("Pasta de ROMs",tag(roms||"Não definida",roms?"ok":""))+'<div class="btrow"><button class="bt ghost sm" data-act="folder-roms" style="margin:0 0 8px">Escolher pasta de ROMs</button></div>'+
-   row("Pasta de conquistas locais",tag(ach||"Não definida",ach?"ok":""),"Usada pelo leitor local (etapa 5)")+'<div class="btrow"><button class="bt ghost sm" data-act="dir-ach" style="margin:0 0 8px">Escolher pasta de conquistas</button></div>'+
+  var b=(isPC()?row("Pastas de ROMs, jogos e conquistas",'<button class="bt ghost sm" data-gosec="pastas" style="margin:0">Abrir</button>',"Escolha a pasta de cada console e de cada tipo de conquista"):"")+
    row("Programas encontrados no computador",'<b id="st-apps">…</b>',"Atalhos, Steam e pastas de jogos dos seus discos")+
    '<div class="btrow"><button class="bt sm" data-act="import-apps" style="margin:0">Importar programas e buscar capas</button><button class="bt ghost sm" data-act="rescan" style="margin:0">Procurar de novo</button></div>'+
    '<div style="height:10px"></div>'+row("Jogos na biblioteca","<b>"+g.length+"</b>")+row("Com capa",'<b>'+com+'</b>')+row("Favoritos","<b>"+fav+"</b>")+
@@ -257,10 +256,33 @@ function fillJogosInfo(){
     if(el("st-db")){el("st-db").textContent=d?"Ativo · "+kb(d.bytes||0):"Indisponível";if(d)el("st-db").classList.add("ok")}
     if(el("st-dbh")&&d)el("st-dbh").textContent=(d.games||0)+" jogos · "+(d.achievements||0)+" conquistas · "+(d.links||0)+" vínculos · "+(d.history||0)+" no histórico"},30)}
 
+
+/* ---- pastas por tipo (ROMs, jogos e conquistas) ---- */
+var ROMTAGS=[["rom_ps1","PlayStation 1","DuckStation e similares"],["rom_ps2","PlayStation 2","PCSX2"],["rom_psp","PSP","PPSSPP"],["rom_switch","Nintendo Switch","Eden, Yuzu, Ryujinx"],["rom_all","Outros / pasta geral","Usada quando o console não tem pasta própria"]];
+var ACHTAGS=[["ach","Software local VORTEX","Leitor local de conquistas"],["ach_steam","Emuladores de Steam","Goldberg, CODEX, SmartSteamEmu…"],["ach_rpcs3","RPCS3","Troféus do PlayStation 3"],["ach_xenia","Xenia","Conquistas do Xbox 360"],["ach_retroarch","RetroArch / RALibretro","Saves e conquistas locais"],["ach_other","Outra pasta","Qualquer outra origem"]];
+function shortPath(p){p=String(p||"");return p.length>52?p.slice(0,20)+"…"+p.slice(-30):p}
+function dirRow(tag,label,hint){
+  var p="";try{p=Native.dirGet(tag)||""}catch(e){}
+  var ctrl='<span class="dirc">'+(p?'<span class="tag ok" title="'+esc(p)+'">'+esc(shortPath(p))+'</span>':'<span class="tag">Não definida</span>')+
+   '<button class="bt ghost sm" data-dir="'+tag+'" data-dl="'+esc(label)+'" style="margin:0">'+(p?"Trocar":"Escolher")+'</button>'+(p?'<button class="bt ghost sm" data-dirclear="'+tag+'" title="Remover" style="margin:0">✕</button>':"")+'</span>';
+  return row(label,ctrl,hint)}
+function secPastas(){
+  var b='<div class="sbh">ROMs por console</div>';
+  ROMTAGS.forEach(function(r){b+=dirRow(r[0],r[1],r[2])});
+  b+='<div class="sbh">Jogos de PC</div>';
+  var gd=[];try{gd=jparse(Native.gameDirs())||[]}catch(e){}
+  if(!gd.length)b+='<div class="rw"><span><small class="hn" style="margin:0">Nenhuma pasta extra. O VORTEX já procura em Games, Jogos, Epic Games, XboxGames, GOG Games e na Steam.</small></span></div>';
+  gd.forEach(function(p){b+='<div class="rw"><span>'+esc(shortPath(p))+'<small class="hn">Cada subpasta é um jogo; o executável é escolhido sozinho</small></span><button class="bt ghost sm" data-gdel="'+esc(p)+'" style="margin:0">Remover</button></div>'});
+  b+='<div class="btrow"><button class="bt sm" data-gadd="1" style="margin:0 0 8px">Adicionar pasta de jogos</button><button class="bt ghost sm" data-act="rescan-games" style="margin:0 0 8px">Procurar jogos agora</button></div>';
+  b+='<div class="sbh">Conquistas por tipo</div><div class="rw"><span><small class="hn" style="margin:0">As pastas ficam salvas por origem para o leitor de conquistas locais (etapa 5) usar quando ele for ativado.</small></span></div>';
+  ACHTAGS.forEach(function(r){b+=dirRow(r[0],r[1],r[2])});
+  return b}
+
 /* ---- estrutura: menu lateral (PC) e seções recolhíveis (janela estreita) ---- */
 var SECS=[
  {id:"aparencia",t:"Aparência",ic:"✦",b:secAparencia,s:function(){return themeName()+" · "+({high:"efeitos altos",med:"efeitos médios",low:"efeitos baixos"}[cfg.quality]||"")}},
  {id:"geral",t:"Geral",ic:"⚙",b:secGeral,s:function(){return"Idioma, inicialização e Achievements"}},
+ {id:"pastas",t:"Pastas e diretórios",ic:"▤",pc:true,b:secPastas,s:function(){return"ROMs por console, jogos de PC e conquistas"}},
  {id:"pc",t:"Computador",ic:"▭",pc:true,b:secPC,s:function(){return"Inicialização, bandeja, atalhos e desempenho"}},
  {id:"conq",t:"Conquistas",ic:"★",b:secConq,s:function(){return"Leitura, sincronização e leitores"}},
  {id:"contas",t:"Contas e integrações",ic:"☍",b:secContas,s:function(){return sources().filter(function(x){return x.c==="ok"}).length+" fonte(s) ativa(s)"}},
@@ -296,6 +318,7 @@ function setCur(id){
 function qv(){var i=document.getElementById("set-q");return i?i.value.trim().toLowerCase():""}
 function filterSec(el){
   var q=qv(),x=secById(el.dataset.id),title=x?x.t.toLowerCase():"",hit=false;
+  [].forEach.call(el.querySelectorAll(".sbh"),function(h){h.classList.toggle("nomatch",!!q)});
   [].forEach.call(el.querySelectorAll(".rw,.sub"),function(r){
     var m=!q||title.indexOf(q)>-1||r.textContent.toLowerCase().indexOf(q)>-1;r.classList.toggle("nomatch",!m);if(m)hit=true});
   el.classList.toggle("hit",!q||hit||title.indexOf(q)>-1)}
@@ -344,6 +367,12 @@ var host=$("#set-body");
 host.addEventListener("click",function(e){
   var t=e.target.closest("button");if(!t)return;
   if(t.dataset.nav){setCur(t.dataset.nav);return}
+  if(t.dataset.gosec){openSec(t.dataset.gosec);return}
+  if(t.dataset.dir){var tg=t.dataset.dir,lb=t.dataset.dl||"pasta",cur="";try{cur=Native.dirGet(tg)||""}catch(x){}
+    FB.pick({mode:"dir",title:"Escolher pasta · "+lb,sub:"Abra a pasta e clique em Selecionar",start:cur,cb:function(p){var r=Native.dirSet(tg,p);if(r!=="ok")toast("Não foi possível salvar: "+r);else toast("Pasta salva");renderSec("pastas");renderSec("jogos");renderSec("priv")}});return}
+  if(t.dataset.dirclear){try{Native.dirClear(t.dataset.dirclear)}catch(x){}renderSec("pastas");renderSec("jogos");renderSec("priv");toast("Pasta removida");return}
+  if(t.dataset.gadd){FB.pick({mode:"dir",title:"Adicionar pasta de jogos",sub:"Escolha a pasta que contém as pastas dos jogos (ex.: D:\\Jogos)",cb:function(p){var r=Native.gameDirAdd(p);toast(r==="ok"?"Pasta adicionada. Procurando jogos…":"Não foi possível adicionar: "+r);renderSec("pastas")}});return}
+  if(t.dataset.gdel){try{Native.gameDirDel(t.dataset.gdel)}catch(x){}renderSec("pastas");toast("Pasta removida");return}
   if(t.dataset.sec){var id=t.dataset.sec;open[id]=!open[id];t.parentNode.classList.toggle("open",!!open[id]);if(open[id])ensure(t.parentNode);return}
   if(t.dataset.theme){cfg.theme=t.dataset.theme;save();apply();[].forEach.call(host.querySelectorAll(".th"),function(b){b.classList.toggle("on",b===t)});updSummaries();return}
   if(t.dataset.acc){cfg.accent=t.dataset.acc;save();apply();[].forEach.call(host.querySelectorAll(".swatches button,.swatches .cpick"),function(b){b.classList.toggle("on",b===t)});return}
@@ -360,6 +389,7 @@ host.addEventListener("click",function(e){
   var a=t.dataset.act;if(!a)return;
   if(a==="folder-roms"){if(hasN()&&Native.pickFolder){window.bpFolderCtx="settings";Native.pickFolder()}else toast("Disponível só no aplicativo")}
   else if(a==="dir-ach"){if(hasN()&&Native.pickDir)Native.pickDir("ach");else toast("Disponível só no aplicativo")}
+  else if(a==="rescan-games"){toast("Procurando jogos…");setTimeout(function(){var n=0;try{n=JSON.parse(Native.apps(true)).length}catch(x){}toast(n+" programas e jogos encontrados")},60)}
   else if(a==="import-apps"){var mn=$("#mn");if(mn)mn.click()}
   else if(a==="rescan"){toast("Procurando nos discos…");setTimeout(function(){try{Native.apps(true)}catch(x){}var e=document.getElementById("st-apps");if(e)e.textContent="…";fillJogosInfo();toast("Lista atualizada")},60)}
   else if(a==="clear-imgs"){if(confirm("Apagar as imagens baixadas? As capas e os fundos voltam ao padrão até você buscar de novo.")){var n=0;try{n=Native.clearImages()}catch(x){}
