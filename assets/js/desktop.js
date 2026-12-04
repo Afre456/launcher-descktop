@@ -54,6 +54,7 @@ window.addEventListener("resize",function(){clearTimeout(rzT);rzT=setTimeout(fun
 /* controle: direcional/analógico = setas, A = Enter, B = voltar */
 var prev={},last=0;
 function poll(){
+  if(window.bpPad===false){requestAnimationFrame(poll);return}
   var pads=navigator.getGamepads?navigator.getGamepads():[];
   for(var i=0;i<pads.length;i++){var p=pads[i];if(!p)continue;
     var ax=p.axes[0]||0,b=p.buttons,now=performance.now();

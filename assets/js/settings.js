@@ -11,17 +11,27 @@ function toast(m){var t=$("#toast");if(!t)return;t.textContent=m;t.classList.add
 var hasN=function(){return !!window.Native};
 
 /* ---- configurações ---- */
-var DEF={lang:"pt-BR",accent:"auto",reduce:false,start:"home",hint:true,arrows:true,cardsize:"m",notify:true,autoread:false,autosync:false,interval:"60",
+var DEF={lang:"pt-BR",accent:"auto",accentHex:"#1a9fff",theme:"padrao",dim:0,quality:"high",homesize:"auto",reduce:false,start:"home",hint:true,arrows:true,clock:true,battery:true,pad:true,cardsize:"m",notify:true,autoread:false,autosync:false,interval:"60",
   readers:{json:true,jsonl:true,xml:true,ini:true,txt:true,log:true,sqlite:true,dat:false,bin:false},repo:"Afre456/launcher"};
 var cfg=load();
 function load(){var s=jget("bp_set",{});var c=Object.assign({},DEF,s);c.readers=Object.assign({},DEF.readers,s.readers||{});return c}
-function save(){try{localStorage.setItem("bp_set",JSON.stringify(cfg))}catch(e){}}
-var ACC={blue:"#1a9fff",green:"#4cd964",purple:"#7a3cff",pink:"#ff5fa2",orange:"#ff9f1a"};
+var saveT=null;
+function save(){clearTimeout(saveT);saveT=setTimeout(function(){try{localStorage.setItem("bp_set",JSON.stringify(cfg))}catch(e){}},120)}
+function saveNow(){clearTimeout(saveT);try{localStorage.setItem("bp_set",JSON.stringify(cfg))}catch(e){}}
+var ACC={blue:"#1a9fff",green:"#4cd964",purple:"#7a3cff",pink:"#ff5fa2",orange:"#ff9f1a",red:"#ff4d5e",teal:"#19d3c5",yellow:"#ffd23f"};
 function apply(){
   var b=document.body,r=document.documentElement;
   b.classList.toggle("reduce",!!cfg.reduce);window.bpReduce=!!cfg.reduce;
   b.classList.toggle("nohint",!cfg.hint);b.classList.toggle("noarrows",!cfg.arrows);
-  if(cfg.accent!=="auto"&&ACC[cfg.accent]){window.bpAccent=ACC[cfg.accent];r.style.setProperty("--ac",ACC[cfg.accent])}
+  b.classList.toggle("noclock",!cfg.clock);b.classList.toggle("nobat",!cfg.battery);
+  b.classList.toggle("lowfx",cfg.quality==="low");
+  var pn={high:46,med:22,low:0}[cfg.quality];window.bpPN=pn==null?null:pn;
+  window.bpPad=cfg.pad!==false;
+  if(cfg.theme&&cfg.theme!=="padrao")r.dataset.theme=cfg.theme;else delete r.dataset.theme;
+  r.style.setProperty("--dim",(Math.min(60,Math.max(0,+cfg.dim||0))/100).toFixed(2));
+  r.style.setProperty("--hs",({s:.82,m:1,l:1.22}[cfg.homesize]||1));
+  var hex=cfg.accent==="custom"&&/^#[0-9a-f]{6}$/i.test(cfg.accentHex)?cfg.accentHex:(ACC[cfg.accent]||null);
+  if(hex){window.bpAccent=hex;r.style.setProperty("--ac",hex)}
   else{window.bpAccent=null;if(window.bpRefreshAccent)window.bpRefreshAccent()}
   var S={s:"104px",l:"170px"};
   if(S[cfg.cardsize])r.style.setProperty("--csz",S[cfg.cardsize]);else r.style.removeProperty("--csz");
@@ -110,35 +120,67 @@ function sources(){
    {n:"Hydra",d:"Importação somente leitura.",t:"Pendente",c:"",s:"Etapa 8, depois de pesquisar o formato"}]}
 
 /* ---- util de interface ---- */
-var open={};
-function sec(id,title,summary,body){return'<div class="cd st-sec'+(open[id]?" open":"")+'" data-id="'+id+'"><button class="st-h" data-sec="'+id+'"><span><b>'+title+'</b><small>'+summary+'</small></span><i></i></button><div class="st-b">'+body+'</div></div>'}
+var open={},curSec=ls("bp_setsec")||"aparencia";
 function tag(t,c){return'<span class="tag'+(c==="ok"?" ok":"")+'">'+esc(t)+'</span>'}
 function pend(n){return tag("Pendente · etapa "+n)}
-function row(label,ctrl,hint){return'<div class="rw"><span>'+label+(hint?'<small class="hn">'+hint+'</small>':"")+'</span>'+ctrl+'</div>'}
+function row(label,ctrl,hint,cls){return'<div class="rw'+(cls?" "+cls:"")+'"><span>'+label+(hint?'<small class="hn">'+hint+'</small>':"")+'</span>'+ctrl+'</div>'}
 function tog(key,val,label,hint){return'<label class="rw"><span>'+label+(hint?'<small class="hn">'+hint+'</small>':"")+'</span><input type="checkbox" class="tg" data-set="'+key+'"'+(val?" checked":"")+'></label>'}
 function sel(key,val,opts){var h='<select class="sel2" data-set="'+key+'">';opts.forEach(function(o){h+='<option value="'+o[0]+'"'+(String(val)===o[0]?" selected":"")+'>'+o[1]+'</option>'});return h+'</select>'}
 function kb(n){return n>1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB"}
 function lsBytes(){var n=0;try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);n+=(k.length+(localStorage.getItem(k)||"").length)*2}}catch(e){}return n}
-function gamesArr(){return jget("bp_games",[])}
-var info={img:{imgCount:0,imgBytes:0},apps:null};
-function loadInfo(){
-  try{if(hasN()&&Native.storageInfo)info.img=jparse(Native.storageInfo())||info.img}catch(e){}
-  try{info.apps=hasN()&&Native.installedPkgs?jparse(Native.installedPkgs()).length:null}catch(e){info.apps=null}}
+var gc={s:null,v:null};
+function gamesArr(){var s=localStorage.getItem("bp_games")||"[]";if(gc.s!==s){gc.s=s;gc.v=jparse(s)||[]}return gc.v}
+function isPC(){return hasN()&&!!Native.pcGet}
+function pcGet(){try{return jparse(Native.pcGet())||{}}catch(e){return{}}}
+var MQ=window.matchMedia?matchMedia("(min-width:1000px) and (min-height:560px)"):null;
+function wide(){return !!(MQ&&MQ.matches)}
 
-/* ---- seções ---- */
-function secGeral(){
-  var sw='<div class="swatches"><button class="auto'+(cfg.accent==="auto"?" on":"")+'" data-acc="auto" aria-label="Automática"></button>';
+/* ---- temas e cores ---- */
+var THEMES=[["padrao","Vortex","#0b1118","#1a2330"],["amoled","AMOLED","#000000","#0c0c0e"],["grafite","Grafite","#121316","#1d1f24"],["meianoite","Meia-noite","#0a0d1f","#161b38"],["floresta","Floresta","#0a1410","#14241c"],["vinho","Vinho","#150b12","#27121f"],["areia","Areia","#17130d","#2a2317"]];
+function themeName(){var t=THEMES.filter(function(x){return x[0]===cfg.theme})[0];return t?t[1]:"Vortex"}
+function themeTiles(){var h='<div class="themes">';
+  THEMES.forEach(function(t){h+='<button class="th'+(cfg.theme===t[0]?" on":"")+'" data-theme="'+t[0]+'"><span class="tp" style="background:'+t[2]+'"><i style="background:'+t[3]+'"></i><i class="ac"></i></span><b>'+t[1]+'</b></button>'});
+  return h+'</div>'}
+function swatches(){
+  var sw='<div class="swatches"><button class="auto'+(cfg.accent==="auto"?" on":"")+'" data-acc="auto" title="Automática (cor de cada jogo)" aria-label="Automática"></button>';
   Object.keys(ACC).forEach(function(k){sw+='<button class="'+(cfg.accent===k?"on":"")+'" style="background:'+ACC[k]+'" data-acc="'+k+'" aria-label="'+k+'"></button>'});
-  sw+='</div>';
-  var b=row("Idioma",sel("lang",cfg.lang,[["pt-BR","Português (Brasil)"]]),"Outros idiomas: pendente")+
-   row("Cor de destaque",sw,"Automática usa a cor de cada jogo")+
+  sw+='<label class="cpick'+(cfg.accent==="custom"?" on":"")+'" title="Cor personalizada"><input type="color" data-color="accentHex" value="'+esc(/^#[0-9a-f]{6}$/i.test(cfg.accentHex)?cfg.accentHex:"#1a9fff")+'"></label></div>';
+  return sw}
+
+/* ---- corpos das seções (montados só quando a seção é aberta) ---- */
+function secAparencia(){
+  var b=row("Tema",themeTiles(),"Muda o fundo e as superfícies do app","col")+
+   row("Cor de destaque",swatches(),"Automática usa a cor de cada jogo")+
+   row("Escurecer o fundo",'<span class="rg"><input type="range" min="0" max="60" step="5" value="'+(+cfg.dim||0)+'" data-range="dim"><b id="rv-dim">'+(+cfg.dim||0)+'%</b></span>',"Mais contraste para ler os textos sobre a arte do jogo")+
+   row("Tamanho das capas na Home",sel("homesize",cfg.homesize,[["auto","Automático"],["s","Pequenas"],["m","Médias"],["l","Grandes"]]));
+  if(isPC())b+=row("Zoom da interface",sel("pc.zoom",String(pcGet().zoom||1),[["0.8","80%"],["0.9","90%"],["1","100%"],["1.1","110%"],["1.25","125%"],["1.5","150%"]]),"Útil em telas 2K e 4K");
+  b+=row("Qualidade dos efeitos",sel("quality",cfg.quality,[["high","Alta"],["med","Média"],["low","Baixa (melhor desempenho)"]]),"Partículas, brilho e desfoque do fundo")+
    tog("fx",window.bpFx!==false,"Partículas animadas")+
    tog("reduce",cfg.reduce,"Reduzir animações","Menos movimento nas transições")+
-   row("Abrir o app em",sel("start",cfg.start,[["home","Home"],["achievements","Achievements"],["settings","Settings"]]))+
-   tog("hint",cfg.hint,"Mostrar dica de gestos na Home")+
+   tog("hint",cfg.hint,"Mostrar dica de atalhos na Home")+
    tog("arrows",cfg.arrows,"Botões laterais ‹ › na Home")+
-   row("Tamanho dos cards de Achievements",sel("cardsize",cfg.cardsize,[["s","Pequeno"],["m","Médio"],["l","Grande"]]));
-  return sec("geral","Geral","Idioma, cor, animações, inicialização e interface",b)}
+   tog("clock",cfg.clock,"Mostrar relógio")+
+   tog("battery",cfg.battery,"Mostrar bateria");
+  return b}
+function secGeral(){
+  return row("Idioma",sel("lang",cfg.lang,[["pt-BR","Português (Brasil)"]]),"Outros idiomas: pendente")+
+   row("Abrir o app em",sel("start",cfg.start,[["home","Home"],["achievements","Achievements"],["settings","Settings"]]))+
+   row("Tamanho dos cards de Achievements",sel("cardsize",cfg.cardsize,[["s","Pequeno"],["m","Médio"],["l","Grande"]]))}
+function secPC(){
+  var s=pcGet(),b="";
+  if(s.platform==="win32"||s.platform==="darwin")b+=tog("pc.autostart",s.autostart,"Iniciar com o sistema","Abre o VORTEX quando você entra no computador");
+  b+=tog("pc.fsStart",s.fsStart,"Abrir em tela cheia")+
+   row("Tela cheia agora",'<button class="bt ghost sm" data-pc="fullscreen" style="margin:0">Alternar (F11)</button>')+
+   tog("pc.tray",s.tray,"Manter na bandeja ao fechar","Fechar a janela só esconde o VORTEX. Para sair de vez, use o ícone da bandeja")+
+   tog("pc.shortcut",s.shortcut,"Atalho global "+esc(s.shortcutKeys||"Ctrl+Alt+V"),"Mostra ou esconde o VORTEX de qualquer programa")+
+   tog("pc.minOnLaunch",s.minOnLaunch,"Minimizar ao abrir um jogo","Deixa o jogo na frente e o VORTEX esperando")+
+   tog("pad",cfg.pad,"Navegar com controle","Direcional ou analógico move, A confirma, B volta")+
+   tog("pc.hw",s.hw,"Aceleração de hardware","Desligue se notar falhas gráficas. Vale depois de reiniciar")+
+   row("Reiniciar o VORTEX",'<button class="bt ghost sm" data-pc="restart" style="margin:0">Reiniciar</button>',"Aplica as mudanças que pedem reinício")+
+   row("Pasta de dados",'<button class="bt ghost sm" data-pc="openData" style="margin:0">Abrir</button>',esc(s.dataDir||""))+
+   row("Pasta de imagens salvas",'<button class="bt ghost sm" data-pc="openImages" style="margin:0">Abrir</button>')+
+   row("Motor do aplicativo","<b>Electron "+esc(s.electron||"")+"</b>","Chromium "+esc(s.chrome||""));
+  return b}
 function secConq(){
   var b=tog("autoread",cfg.autoread,"Leitura automática dos arquivos","Pendente · etapa 5")+
    tog("autosync",cfg.autosync,"Sincronização automática","Pendente · etapa 7")+
@@ -147,15 +189,15 @@ function secConq(){
    '<div class="rw" style="border:0;padding-bottom:0"><span><b>Leitores habilitados</b><small class="hn">Os leitores chegam na etapa 5. O formato só é importado depois de validado.</small></span></div>';
   [["json","JSON"],["jsonl","JSONL"],["xml","XML"],["ini","INI"],["txt","TXT"],["log","LOG"],["sqlite","SQLite"],["dat","DAT (apenas formatos documentados)"],["bin","BIN (apenas formatos documentados)"]].forEach(function(r){
     b+='<label class="rw"><span>'+r[1]+'</span><input type="checkbox" class="tg" data-reader="'+r[0]+'"'+(cfg.readers[r[0]]?" checked":"")+'></label>'});
-  return sec("conq","Conquistas","Leitura, sincronização e leitores",b)}
+  return b}
 function secContas(){
   var b='<p class="mu">Fontes de conquistas do VORTEX. Nenhuma conquista é inventada: cada uma mostra a origem.</p>';
   sources().forEach(function(s){b+='<div class="sub"><h4><span>'+esc(s.n)+'</span>'+tag(s.t,s.c)+'</h4><div class="mu">'+esc(s.d)+(s.s?"<br>"+esc(s.s):"")+'</div>'+(s.go?'<div class="btrow" style="margin-top:8px"><button class="bt ghost sm" data-go="'+s.go+'" style="margin:0">Configurar</button></div>':"")+'</div>'});
   b+='<p class="mu" style="margin-top:12px">Outras plataformas: chegam pelo RetroAchievements e pelo site VORTEX Achievements.</p>';
   var n=sources().filter(function(s){return s.c==="ok"}).length;
-  return sec("contas","Contas e integrações",n+" fonte(s) ativa(s)",b)}
+  return b}
 function secApis(){
-  var t=tests(),b='<p class="mu">As chaves ficam só neste aparelho. Toque em Testar conexão para confirmar.</p>';
+  var t=tests(),b='<p class="mu">As chaves ficam só neste computador. Clique em Testar conexão para confirmar.</p>';
   SVC.forEach(function(s){
     var st=status(s),res=t[s.id];
     b+='<div class="sub" id="svc-'+s.id+'"><h4><span>'+esc(s.name)+'</span>'+tag(st.t,st.c)+'</h4><div class="mu">Usado para: '+esc(s.use)+'</div>';
@@ -165,30 +207,12 @@ function secApis(){
     b+='<div class="st-msg" id="msg-'+s.id+'">'+(res&&configured(s)?(res.ok?"Último teste: ok":"Último teste: "+esc(res.msg))+" · "+new Date(res.ts).toLocaleString("pt-BR"):"")+'</div>';
     b+='<details><summary>Como obter</summary><ol>'+s.how.map(function(x){return"<li>"+esc(x)+"</li>"}).join("")+'</ol></details></div>'});
   var c=SVC.filter(configured).length;
-  return sec("apis","APIs e credenciais",c+" de "+SVC.length+" configuradas",b)}
-function dbRows(){
-  var i=window.DB&&DB.available?DB.info():null;
-  if(!i)return row("Banco de dados",tag("Indisponível"),"Funciona só no aplicativo");
-  return row("Banco de dados (SQLite)",tag("Ativo · "+kb(i.bytes||0),"ok"),(i.games||0)+" jogos · "+(i.achievements||0)+" conquistas · "+(i.links||0)+" vínculos · "+(i.history||0)+" no histórico")+
-    row("Cache do RetroAchievements",'<button class="bt ghost sm" data-act="clear-ra" style="margin:0">Limpar</button>',"Listas de jogos e consoles baixadas")}
-function secJogos(){
-  var g=gamesArr(),com=g.filter(function(x){return x.cover}).length,fav=g.filter(function(x){return x.fav}).length;
-  var roms=hasN()&&Native.folderName?Native.folderName():"",ach=hasN()&&Native.dirName?Native.dirName("ach"):"";
-  var b=row("Pasta de ROMs",tag(roms||"Não definida",roms?"ok":""))+'<div class="btrow"><button class="bt ghost sm" data-act="folder-roms" style="margin:0 0 8px">Escolher pasta de ROMs</button></div>'+
-   row("Pasta de conquistas locais",tag(ach||"Não definida",ach?"ok":""),"Usada pelo leitor local (etapa 5)")+'<div class="btrow"><button class="bt ghost sm" data-act="dir-ach" style="margin:0 0 8px">Escolher pasta de conquistas</button></div>'+
-   row("Apps de jogos instalados detectados",info.apps==null?tag("Indisponível"):'<b>'+info.apps+'</b>',"Apps com ícone de abrir no aparelho")+
-   '<div class="btrow"><button class="bt sm" data-act="import-apps" style="margin:0">Importar apps e buscar capas</button><button class="bt ghost sm" data-act="rescan" style="margin:0">Atualizar contagem</button></div>'+
-   '<div style="height:10px"></div>'+row("Jogos na biblioteca","<b>"+g.length+"</b>")+row("Com capa",'<b>'+com+'</b>')+row("Favoritos","<b>"+fav+"</b>")+
-   dbRows()+
-   row("Dados em uso",'<b>'+kb(lsBytes())+'</b>',"Configurações, biblioteca e conquistas")+
-   row("Imagens salvas",'<b>'+info.img.imgCount+" · "+kb(info.img.imgBytes||0)+'</b>')+
-   '<div class="btrow"><button class="bt ghost sm" data-act="clear-imgs" style="margin:0">Limpar imagens salvas</button></div>';
-  return sec("jogos","Jogos e armazenamento",g.length+" jogo(s) · "+info.img.imgCount+" imagem(ns)",b)}
+  return b}
 function secNotif(){
   var b=tog("notify",cfg.notify,"Avisos dentro do app","Mostra uma mensagem ao desbloquear ou bloquear uma conquista")+
    row("Notificações do sistema",pend(7),"Desbloqueios, sincronizações e alertas")+
    row("Alertas de sincronização",pend(7));
-  return sec("notif","Notificações","Avisos do app e do sistema",b)}
+  return b}
 function secPriv(){
   var roms=hasN()&&Native.folderName?Native.folderName():"",ach=hasN()&&Native.dirName?Native.dirName("ach"):"";
   var b='<p class="mu">Credenciais nunca são enviadas a ninguém além do serviço que você configurou.</p>'+
@@ -199,22 +223,103 @@ function secPriv(){
    '<label class="rw" style="margin-top:6px"><span>Incluir chaves e credenciais no arquivo</span><input type="checkbox" class="tg" id="bk-cred"></label>'+
    '<div class="btrow" style="margin-top:8px"><button class="bt sm" data-act="export" style="margin:0">Exportar backup</button><button class="bt ghost sm" data-act="restore" style="margin:0">Restaurar backup</button></div><div class="st-msg" id="bk-msg"></div></div>'+
    '<div class="sub"><h4>Dados locais</h4><div class="btrow"><button class="bt ghost sm dg" data-act="wipe-creds" style="margin:0">Apagar credenciais salvas</button><button class="bt dg sm" data-act="wipe-all" style="margin:0">Apagar todos os dados</button></div></div>';
-  return sec("priv","Privacidade e segurança","Permissões, dados locais, backup e exportação",b)}
+  return b}
 function secSobre(){
   var b=row("Aplicativo","<b>VORTEX</b>")+row("Versão","<b>"+esc(window.bpVer||"")+"</b>")+row("Etapa atual","4 de 8 · banco de dados e RetroAchievements")+
-   '<div class="sub"><h4>Atualizações</h4><div class="mu">As atualizações chegam pelos Releases do GitHub. Instale o APK novo por cima do atual.</div><label>Repositório (usuário/nome)</label><input type="text" data-repo="1" value="'+esc(cfg.repo)+'" autocapitalize="off" spellcheck="false"><div class="btrow" style="margin-top:10px"><button class="bt sm" data-act="releases" style="margin:0">Abrir página de Releases</button></div></div>'+
+   '<div class="sub"><h4>Atualizações</h4><div class="mu">As atualizações chegam pelos Releases do GitHub. Baixe o VORTEX-Setup novo e instale por cima do atual: sua biblioteca e suas configurações continuam.</div><label>Repositório (usuário/nome)</label><input type="text" data-repo="1" value="'+esc(cfg.repo)+'" autocapitalize="off" spellcheck="false"><div class="btrow" style="margin-top:10px"><button class="bt sm" data-act="releases" style="margin:0">Abrir página de Releases</button></div></div>'+
    '<div class="sub"><h4>Créditos</h4><div class="mu">Capas e fundos: SteamGridDB e IGDB (Twitch). Conquistas de consoles clássicos: RetroAchievements. As imagens e os dados pertencem aos seus respectivos donos.</div></div>'+
    '<div class="sub"><h4>Licenças</h4><div class="mu">O VORTEX não inclui bibliotecas de terceiros. Os ícones do menu usam o conjunto Material Icons (Apache 2.0).</div></div>';
-  return sec("sobre","Sobre","Versão, créditos, licenças e atualizações",b)}
+  return b}
+
+
+function secJogos(){
+  var g=gamesArr(),com=g.filter(function(x){return x.cover}).length,fav=g.filter(function(x){return x.fav}).length;
+  var roms=hasN()&&Native.folderName?Native.folderName():"",ach=hasN()&&Native.dirName?Native.dirName("ach"):"";
+  var b=row("Pasta de ROMs",tag(roms||"Não definida",roms?"ok":""))+'<div class="btrow"><button class="bt ghost sm" data-act="folder-roms" style="margin:0 0 8px">Escolher pasta de ROMs</button></div>'+
+   row("Pasta de conquistas locais",tag(ach||"Não definida",ach?"ok":""),"Usada pelo leitor local (etapa 5)")+'<div class="btrow"><button class="bt ghost sm" data-act="dir-ach" style="margin:0 0 8px">Escolher pasta de conquistas</button></div>'+
+   row("Programas encontrados no computador",'<b id="st-apps">…</b>',"Atalhos, Steam e pastas de jogos dos seus discos")+
+   '<div class="btrow"><button class="bt sm" data-act="import-apps" style="margin:0">Importar programas e buscar capas</button><button class="bt ghost sm" data-act="rescan" style="margin:0">Procurar de novo</button></div>'+
+   '<div style="height:10px"></div>'+row("Jogos na biblioteca","<b>"+g.length+"</b>")+row("Com capa",'<b>'+com+'</b>')+row("Favoritos","<b>"+fav+"</b>")+
+   row("Banco de dados (SQLite)",'<span class="tag" id="st-db">Carregando…</span>','<span id="st-dbh"></span>')+
+   '<div class="rw"><span>Cache do RetroAchievements<small class="hn">Listas de jogos e consoles baixadas</small></span><button class="bt ghost sm" data-act="clear-ra" style="margin:0">Limpar</button></div>'+
+   row("Dados em uso",'<b id="st-bytes">…</b>',"Configurações, biblioteca e conquistas")+
+   row("Imagens salvas",'<b id="st-imgs">…</b>')+
+   '<div class="btrow"><button class="bt ghost sm" data-act="clear-imgs" style="margin:0">Limpar imagens salvas</button></div>';
+  return b}
+function fillJogosInfo(){
+  setTimeout(function(){
+    var el=function(i){return document.getElementById(i)};
+    if(!el("st-apps"))return;
+    try{var n=Native.appCount();el("st-apps").textContent=n<0?"Procurando…":String(n)}catch(e){el("st-apps").textContent="—"}
+    try{var im=jparse(Native.storageInfo())||{};if(el("st-imgs"))el("st-imgs").textContent=(im.imgCount||0)+" · "+kb(im.imgBytes||0)}catch(e){}
+    if(el("st-bytes"))el("st-bytes").textContent=kb(lsBytes());
+    var d=window.DB&&DB.available?DB.info():null;
+    if(el("st-db")){el("st-db").textContent=d?"Ativo · "+kb(d.bytes||0):"Indisponível";if(d)el("st-db").classList.add("ok")}
+    if(el("st-dbh")&&d)el("st-dbh").textContent=(d.games||0)+" jogos · "+(d.achievements||0)+" conquistas · "+(d.links||0)+" vínculos · "+(d.history||0)+" no histórico"},30)}
+
+/* ---- estrutura: menu lateral (PC) e seções recolhíveis (janela estreita) ---- */
+var SECS=[
+ {id:"aparencia",t:"Aparência",ic:"✦",b:secAparencia,s:function(){return themeName()+" · "+({high:"efeitos altos",med:"efeitos médios",low:"efeitos baixos"}[cfg.quality]||"")}},
+ {id:"geral",t:"Geral",ic:"⚙",b:secGeral,s:function(){return"Idioma, inicialização e Achievements"}},
+ {id:"pc",t:"Computador",ic:"▭",pc:true,b:secPC,s:function(){return"Inicialização, bandeja, atalhos e desempenho"}},
+ {id:"conq",t:"Conquistas",ic:"★",b:secConq,s:function(){return"Leitura, sincronização e leitores"}},
+ {id:"contas",t:"Contas e integrações",ic:"☍",b:secContas,s:function(){return sources().filter(function(x){return x.c==="ok"}).length+" fonte(s) ativa(s)"}},
+ {id:"apis",t:"APIs e credenciais",ic:"⌗",b:secApis,s:function(){return SVC.filter(configured).length+" de "+SVC.length+" configuradas"}},
+ {id:"jogos",t:"Jogos e armazenamento",ic:"▦",b:secJogos,s:function(){return gamesArr().length+" jogo(s)"}},
+ {id:"notif",t:"Notificações",ic:"✉",b:secNotif,s:function(){return"Avisos do app e do sistema"}},
+ {id:"priv",t:"Privacidade e segurança",ic:"⛨",b:secPriv,s:function(){return"Permissões, dados locais e backup"}},
+ {id:"sobre",t:"Sobre",ic:"ⓘ",b:secSobre,s:function(){return"Versão, créditos, licenças e atualizações"}}];
+function secs(){return SECS.filter(function(x){return!x.pc||isPC()})}
+function secById(id){return SECS.filter(function(x){return x.id===id})[0]}
+function shown(x){return !!open[x.id]||(wide()&&x.id===curSec)}
+function shell(x){
+  var on=shown(x);
+  return'<div class="cd st-sec'+(open[x.id]?" open":"")+(wide()&&x.id===curSec?" cur":"")+'" data-id="'+x.id+'" data-built="0"><button class="st-h" data-sec="'+x.id+'"><span><b>'+x.t+'</b><small>'+esc(x.s())+'</small></span><i></i></button>'+
+   '<h2 class="st-title">'+x.t+'</h2><p class="st-sum">'+esc(x.s())+'</p><div class="st-b"></div></div>'}
+function fillSec(el){
+  var x=secById(el.dataset.id);if(!x)return;
+  var b=el.querySelector(".st-b");b.innerHTML=x.b();el.dataset.built="1";
+  if(x.id==="jogos")fillJogosInfo();
+  if(qv())filterSec(el)}
+function ensure(el){if(el&&el.dataset.built!=="1")fillSec(el)}
+function updSummaries(){
+  [].forEach.call(document.querySelectorAll("#set-body .st-sec"),function(el){var x=secById(el.dataset.id);if(!x)return;
+    var t=x.s(),a=el.querySelector(".st-h small"),c=el.querySelector(".st-sum");if(a)a.textContent=t;if(c)c.textContent=t})}
+function renderSec(id){var el=document.querySelector('#set-body .st-sec[data-id="'+id+'"]');if(el&&el.dataset.built==="1")fillSec(el);updSummaries()}
+function setCur(id){
+  curSec=id;try{localStorage.setItem("bp_setsec",id)}catch(e){}
+  [].forEach.call(document.querySelectorAll("#set-body .st-sec"),function(el){var on=el.dataset.id===id;el.classList.toggle("cur",wide()&&on);if(on&&(wide()||open[id]))ensure(el)});
+  [].forEach.call(document.querySelectorAll("#set-body .sn"),function(b){b.classList.toggle("on",b.dataset.nav===id)});
+  var m=document.querySelector("#set-body .st-main");if(m)m.scrollTop=0}
+
+/* ---- busca ---- */
+function qv(){var i=document.getElementById("set-q");return i?i.value.trim().toLowerCase():""}
+function filterSec(el){
+  var q=qv(),x=secById(el.dataset.id),title=x?x.t.toLowerCase():"",hit=false;
+  [].forEach.call(el.querySelectorAll(".rw,.sub"),function(r){
+    var m=!q||title.indexOf(q)>-1||r.textContent.toLowerCase().indexOf(q)>-1;r.classList.toggle("nomatch",!m);if(m)hit=true});
+  el.classList.toggle("hit",!q||hit||title.indexOf(q)>-1)}
+function doSearch(){
+  var q=qv(),wrap=document.querySelector("#set-body .st-wrap");if(!wrap)return;
+  wrap.classList.toggle("searching",!!q);
+  [].forEach.call(wrap.querySelectorAll(".st-sec"),function(el){if(q)ensure(el);filterSec(el)});
+  if(!q)setCur(curSec)}
 
 function render(){
   var host=$("#set-body");if(!host)return;
-  var sc=host.scrollTop;loadInfo();
-  host.innerHTML=secGeral()+secConq()+secContas()+secApis()+secJogos()+secNotif()+secPriv()+secSobre();
-  host.scrollTop=sc}
+  var list=secs();if(!secById(curSec)||(secById(curSec).pc&&!isPC()))curSec="aparencia";
+  var nav='<div class="st-q"><input type="search" id="set-q" placeholder="Pesquisar configurações…" autocomplete="off" spellcheck="false"></div><nav class="st-nav">';
+  list.forEach(function(x){nav+='<button class="sn'+(x.id===curSec?" on":"")+'" data-nav="'+x.id+'"><span class="ic">'+x.ic+'</span><span>'+x.t+'</span></button>'});
+  nav+='</nav>';
+  host.innerHTML='<div class="st-wrap"><aside class="st-side">'+nav+'</aside><main class="st-main">'+list.map(shell).join("")+'</main></div>';
+  [].forEach.call(host.querySelectorAll(".st-sec"),function(el){var x=secById(el.dataset.id);if(x&&shown(x))ensure(el)})}
 
 /* ---- ações ---- */
-function openSec(id){open[id]=true;render();var e=document.querySelector('.st-sec[data-id="'+id+'"]');if(e)e.scrollIntoView({block:"start"})}
+function renderBuilt(){[].forEach.call(document.querySelectorAll("#set-body .st-sec"),function(el){if(el.dataset.built==="1")fillSec(el)});updSummaries()}
+function openSec(id){
+  var e=document.querySelector('#set-body .st-sec[data-id="'+id+'"]');
+  if(wide()){setCur(id)}else{open[id]=true;if(e){e.classList.add("open");ensure(e)}}
+  if(e)e.scrollIntoView({block:"start"})}
 function exportData(incl){
   var g=gamesArr().map(function(x){var c=Object.assign({},x);["cover","bg","bgL","bgP"].forEach(function(k){if(typeof c[k]==="string"&&c[k].indexOf("file://")===0)c[k]=""});return c});
   var o={app:"VORTEX",schema:1,version:window.bpVer||"",exportedAt:new Date().toISOString(),games:g,achievements:jget("bp_ach",{}),settings:cfg,ui:jget("bp_achui",{}),db:(window.DB&&DB.available?DB.exportData():null)};
@@ -232,14 +337,17 @@ function restore(txt){
   toast("Backup restaurado");setTimeout(function(){location.reload()},700)}
 window.onSaved=function(okk,err){var m=$("#bk-msg");var t=okk?"Backup salvo.":"Não foi possível salvar: "+err;if(m)m.textContent=t;toast(t)};
 window.onOpened=function(name,txt,err){if(err){toast(err==="cancelado"?"Cancelado":"Falha ao ler: "+err);return}restore(txt)};
-window.onDir=function(tag){toast("Pasta salva");render()};
-document.addEventListener("folderchange",function(){render()});
+window.onDir=function(tag){toast("Pasta salva");renderSec("jogos");renderSec("priv")};
+document.addEventListener("folderchange",function(){renderSec("jogos");renderSec("priv")});
 
 var host=$("#set-body");
 host.addEventListener("click",function(e){
   var t=e.target.closest("button");if(!t)return;
-  if(t.dataset.sec){var id=t.dataset.sec;open[id]=!open[id];t.parentNode.classList.toggle("open",!!open[id]);return}
-  if(t.dataset.acc){cfg.accent=t.dataset.acc;save();apply();render();return}
+  if(t.dataset.nav){setCur(t.dataset.nav);return}
+  if(t.dataset.sec){var id=t.dataset.sec;open[id]=!open[id];t.parentNode.classList.toggle("open",!!open[id]);if(open[id])ensure(t.parentNode);return}
+  if(t.dataset.theme){cfg.theme=t.dataset.theme;save();apply();[].forEach.call(host.querySelectorAll(".th"),function(b){b.classList.toggle("on",b===t)});updSummaries();return}
+  if(t.dataset.acc){cfg.accent=t.dataset.acc;save();apply();[].forEach.call(host.querySelectorAll(".swatches button,.swatches .cpick"),function(b){b.classList.toggle("on",b===t)});return}
+  if(t.dataset.pc){var pk=t.dataset.pc;if(pk==="restart"&&!confirm("Reiniciar o VORTEX agora?"))return;try{Native.pcAct(pk)}catch(x){}return}
   if(t.dataset.go){openSec("apis");var s=document.getElementById("svc-"+t.dataset.go);if(s)s.scrollIntoView({block:"center"});return}
   if(t.dataset.pw){var i=host.querySelector('input[data-field="'+t.dataset.pw+'"]');if(i){var sh=i.type==="password";i.type=sh?"text":"password";t.textContent=sh?"Ocultar":"Mostrar"}return}
   if(t.dataset.url){if(hasN()&&Native.openUrl&&Native.openUrl(t.dataset.url))return;toast("Não foi possível abrir o navegador");return}
@@ -247,30 +355,40 @@ host.addEventListener("click",function(e){
     var s=SVC.filter(function(x){return x.id===t.dataset.test})[0],m=document.getElementById("msg-"+s.id);
     t.disabled=true;if(m)m.textContent="Testando…";
     s.test().then(function(r){var all=tests();all[s.id]={ok:r.ok,msg:r.msg,ts:Date.now()};lset("bp_tests",JSON.stringify(all));
-      render();var mm=document.getElementById("msg-"+s.id);if(mm)mm.textContent=(r.ok?"✓ ":"✕ ")+r.msg;toast((r.ok?"Conexão ok: ":"Falhou: ")+r.msg)});
+      renderSec("contas");updSummaries();var mm=document.getElementById("msg-"+s.id);if(mm)mm.textContent=(r.ok?"✓ ":"✕ ")+r.msg;toast((r.ok?"Conexão ok: ":"Falhou: ")+r.msg)});
     return}
   var a=t.dataset.act;if(!a)return;
   if(a==="folder-roms"){if(hasN()&&Native.pickFolder){window.bpFolderCtx="settings";Native.pickFolder()}else toast("Disponível só no aplicativo")}
   else if(a==="dir-ach"){if(hasN()&&Native.pickDir)Native.pickDir("ach");else toast("Disponível só no aplicativo")}
   else if(a==="import-apps"){var mn=$("#mn");if(mn)mn.click()}
-  else if(a==="rescan"){render();toast("Contagem atualizada")}
+  else if(a==="rescan"){toast("Procurando nos discos…");setTimeout(function(){try{Native.apps(true)}catch(x){}var e=document.getElementById("st-apps");if(e)e.textContent="…";fillJogosInfo();toast("Lista atualizada")},60)}
   else if(a==="clear-imgs"){if(confirm("Apagar as imagens baixadas? As capas e os fundos voltam ao padrão até você buscar de novo.")){var n=0;try{n=Native.clearImages()}catch(x){}
-    var g=gamesArr();g.forEach(function(x){["cover","bg","bgL","bgP"].forEach(function(k){if(typeof x[k]==="string"&&x[k].indexOf("file://")===0)x[k]=""})});lset("bp_games",JSON.stringify(g));toast(n+" imagem(ns) apagada(s)");render()}}
+    var g=gamesArr();g.forEach(function(x){["cover","bg","bgL","bgP"].forEach(function(k){if(typeof x[k]==="string"&&x[k].indexOf("file://")===0)x[k]=""})});lset("bp_games",JSON.stringify(g));toast(n+" imagem(ns) apagada(s)");renderSec("jogos")}}
   else if(a==="export"){var inc=!!(document.getElementById("bk-cred")||{}).checked;
     if(hasN()&&Native.saveFile)Native.saveFile("vortex-backup-"+new Date().toISOString().slice(0,10)+".json","application/json",exportData(inc));else toast("Disponível só no aplicativo")}
   else if(a==="restore"){if(hasN()&&Native.openFile)Native.openFile();else toast("Disponível só no aplicativo")}
-  else if(a==="wipe-creds"){if(confirm("Apagar todas as chaves e credenciais salvas neste aparelho?")){CRED.concat(["bp_tests"]).forEach(function(k){lset(k,"")});toast("Credenciais apagadas");render()}}
+  else if(a==="wipe-creds"){if(confirm("Apagar todas as chaves e credenciais salvas neste computador?")){CRED.concat(["bp_tests"]).forEach(function(k){lset(k,"")});toast("Credenciais apagadas");renderBuilt()}}
   else if(a==="wipe-all"){if(confirm("Apagar TODOS os dados do VORTEX (biblioteca, conquistas, configurações, chaves e imagens)? Isso não pode ser desfeito.")){try{Native.clearImages()}catch(x){}if(window.DB&&DB.available)["games","achievements","links","history","sync_runs","cache","kv"].forEach(function(t){DB.x("DELETE FROM "+t)});try{localStorage.clear()}catch(x){}location.reload()}}
   else if(a==="sync-all"){var sm=document.getElementById("sync-msg");if(window.Retro)Retro.autoAll({force:true,onMsg:function(m){if(sm)sm.textContent=m}}).then(function(r){return window.Xbox?Xbox.autoAll({force:true,onMsg:function(m){if(sm)sm.textContent=m}}).then(function(){return r}):r}).then(function(r){var s=window.DB&&DB.available?DB.kvGet("ra:summary"):"";if(sm&&s&&r&&!r.skip)sm.textContent=s;if(sm&&r&&r.skip==="config")sm.textContent="Configure o RetroAchievements em APIs e credenciais."});else toast("Indisponível")}
-  else if(a==="clear-ra"){if(window.DB&&DB.available){DB.x("DELETE FROM cache WHERE key LIKE 'ra:%'");toast("Cache limpo");render()}}
+  else if(a==="clear-ra"){if(window.DB&&DB.available){DB.x("DELETE FROM cache WHERE key LIKE 'ra:%'");toast("Cache limpo");renderSec("jogos")}}
   else if(a==="releases"){var u="https://github.com/"+(cfg.repo||"").replace(/^\/+|\/+$/g,"")+"/releases";if(hasN()&&Native.openUrl&&Native.openUrl(u))return;toast("Não foi possível abrir o navegador")}});
 host.addEventListener("change",function(e){
   var t=e.target;
   if(t.dataset.set){var k=t.dataset.set,v=t.type==="checkbox"?t.checked:t.value;
-    if(k==="fx"){window.bpFx=v;lset("bp_fx",v?"1":"0")}else{cfg[k]=v;save();apply()}return}
+    if(k.indexOf("pc.")===0){var pv=t.type==="checkbox"?t.checked:(isNaN(+t.value)?t.value:+t.value);
+      try{Native.pcSet(k.slice(3),pv)}catch(x){}
+      if(k==="pc.hw")toast("Reinicie o VORTEX para aplicar");return}
+    if(k==="fx"){window.bpFx=v;lset("bp_fx",v?"1":"0")}else{cfg[k]=v;save();apply();updSummaries()}return}
   if(t.dataset.reader){cfg.readers[t.dataset.reader]=t.checked;save();return}
-  if(t.dataset.field){lset(t.dataset.field,t.value.trim());render();return}
+  if(t.dataset.field){lset(t.dataset.field,t.value.trim());renderSec("contas");return}
   if(t.dataset.repo){cfg.repo=t.value.trim();save()}});
 
+host.addEventListener("input",function(e){
+  var t=e.target;
+  if(t.dataset.range){cfg[t.dataset.range]=+t.value;apply();var l=document.getElementById("rv-"+t.dataset.range);if(l)l.textContent=t.value+"%";save();return}
+  if(t.dataset.color){cfg[t.dataset.color]=t.value;cfg.accent="custom";apply();save();
+    [].forEach.call(host.querySelectorAll(".swatches button,.swatches .cpick"),function(b){b.classList.toggle("on",b===t.parentNode)});return}
+  if(t.id==="set-q")doSearch()});
+if(MQ&&MQ.addEventListener)MQ.addEventListener("change",function(){if(document.getElementById("pg-set")&&document.getElementById("pg-set").classList.contains("show"))render()});
 window.Settings={render:render,apply:apply};
 })();

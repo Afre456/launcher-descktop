@@ -1,7 +1,7 @@
 {
   "name": "vortex-launcher-desktop",
   "productName": "VORTEX",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "VORTEX Launcher — versão para PC (Windows, macOS e Linux)",
   "main": "src/main.js",
   "author": "VORTEX",

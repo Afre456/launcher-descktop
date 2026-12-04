@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, Tray, nativeImage, globalShortcut } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -17,12 +17,17 @@ if (!app.requestSingleInstanceLock()) { app.quit(); }
 let win = null;
 let db = null;
 let prefs = {};
-let prefsFile = '';
-let stateFile = '';
-let imgDir = '';
+let tray = null;
+let quitting = false;
+const udir = app.getPath('userData');
+const prefsFile = path.join(udir, 'prefs.json');
+const stateFile = path.join(udir, 'window.json');
+const imgDir = path.join(udir, 'img');
 
 // ---------- preferências (substitui SharedPreferences "l") ----------
 function loadPrefs() { try { prefs = JSON.parse(fs.readFileSync(prefsFile, 'utf8')); } catch (e) { prefs = {}; } }
+loadPrefs();
+if (prefs.nohw) app.disableHardwareAcceleration(); // opção "Aceleração de hardware" desligada (vale após reiniciar)
 function setPref(k, v) { prefs[k] = v; try { fs.writeFileSync(prefsFile, JSON.stringify(prefs)); } catch (e) { /* ignora */ } }
 const baseName = (p) => (p ? path.basename(p) || p : '');
 
@@ -53,7 +58,7 @@ function createWindow() {
     title: 'VORTEX',
     icon: path.join(__dirname, '..', 'assets', 'icon.png'),
     autoHideMenuBar: true,
-    fullscreen: !!st.full,
+    fullscreen: prefs.fsStart ? true : !!st.full,
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -65,9 +70,13 @@ function createWindow() {
   });
   if (st.max) win.maximize();
   win.once('ready-to-show', () => win.show());
+  win.webContents.on('did-finish-load', () => { if (prefs.zoom && prefs.zoom !== 1) win.webContents.setZoomFactor(Number(prefs.zoom)); });
   win.on('resize', () => { if (!win.isMaximized() && !win.isFullScreen()) win._lastBounds = win.getBounds(); });
   win.on('move', () => { if (!win.isMaximized() && !win.isFullScreen()) win._lastBounds = win.getBounds(); });
-  win.on('close', saveState);
+  win.on('close', (e) => {
+    saveState();
+    if (prefs.tray && !quitting && tray) { e.preventDefault(); win.hide(); }
+  });
   win.on('closed', () => { win = null; });
 
   win.loadFile(INDEX);
@@ -91,6 +100,60 @@ function createWindow() {
   win.on('app-command', (e, cmd) => { if (cmd === 'browser-backward') goBack(); });
 }
 
+// ---------- recursos só do PC ----------
+const SHORTCUT = 'CommandOrControl+Alt+V';
+function toggleWindow() {
+  if (!win) { createWindow(); return; }
+  if (win.isVisible() && win.isFocused()) win.hide(); else { win.show(); win.focus(); }
+}
+function setTray(on) {
+  try {
+    if (on && !tray) {
+      const img = nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'icon.png')).resize({ width: 20, height: 20 });
+      tray = new Tray(img);
+      tray.setToolTip('VORTEX');
+      tray.setContextMenu(Menu.buildFromTemplate([
+        { label: 'Abrir VORTEX', click: () => { if (!win) createWindow(); else { win.show(); win.focus(); } } },
+        { type: 'separator' },
+        { label: 'Sair', click: () => { quitting = true; app.quit(); } },
+      ]));
+      tray.on('click', () => { if (win) { win.show(); win.focus(); } });
+    } else if (!on && tray) { tray.destroy(); tray = null; }
+  } catch (e) { tray = null; }
+}
+function setShortcut(on) {
+  try {
+    globalShortcut.unregister(SHORTCUT);
+    if (on) globalShortcut.register(SHORTCUT, toggleWindow);
+  } catch (e) { /* ignora */ }
+}
+function pcState() {
+  let auto = false;
+  try { auto = app.getLoginItemSettings().openAtLogin; } catch (e) { /* ignora */ }
+  return {
+    platform: process.platform, version: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome,
+    autostart: auto, fsStart: !!prefs.fsStart, fullscreen: !!(win && win.isFullScreen()), tray: !!prefs.tray, shortcut: !!prefs.gshort,
+    shortcutKeys: SHORTCUT.replace('CommandOrControl', 'Ctrl'), minOnLaunch: !!prefs.minOnLaunch, hw: !prefs.nohw, zoom: prefs.zoom || 1,
+    dataDir: udir,
+  };
+}
+const PCSET = {
+  autostart(v) { try { app.setLoginItemSettings({ openAtLogin: !!v }); } catch (e) { /* ignora */ } },
+  fsStart(v) { setPref('fsStart', !!v); },
+  tray(v) { setPref('tray', !!v); setTray(!!v); },
+  shortcut(v) { setPref('gshort', !!v); setShortcut(!!v); },
+  minOnLaunch(v) { setPref('minOnLaunch', !!v); },
+  hw(v) { setPref('nohw', !v); },
+  zoom(v) { const z = Math.min(2, Math.max(0.6, Number(v) || 1)); setPref('zoom', z); if (win) win.webContents.setZoomFactor(z); },
+};
+const PCACT = {
+  fullscreen() { if (win) win.setFullScreen(!win.isFullScreen()); },
+  openData() { shell.openPath(udir); },
+  openImages() { fs.mkdirSync(imgDir, { recursive: true }); shell.openPath(imgDir); },
+  restart() { app.relaunch(); quitting = true; app.exit(0); },
+};
+function afterLaunch(ok) { if (ok && prefs.minOnLaunch && win && !win.isDestroyed()) win.minimize(); }
+
 // ---------- ponte Native ----------
 function trustedSender(e) {
   try { return e.senderFrame && e.senderFrame.url.startsWith(pathToFileURL(INDEX).href); } catch (err) { return false; }
@@ -113,8 +176,12 @@ const SYNC = {
     return JSON.stringify(l);
   },
   async installedPkgs() { return JSON.stringify((await Apps.listApps(false)).map((a) => a.pkg)); },
-  async launch(pkg) { return Apps.launch(String(pkg || '').trim()); },
-  async launchEmu(pkg, mode, uri, p, comp, extra) { return Apps.launchEmu(String(pkg || '').trim(), mode, uri, p, extra); },
+  async launch(pkg) { const ok = await Apps.launch(String(pkg || '').trim()); afterLaunch(ok); return ok; },
+  async launchEmu(pkg, mode, uri, p, comp, extra) { const r = await Apps.launchEmu(String(pkg || '').trim(), mode, uri, p, extra); afterLaunch(r === 'ok'); return r; },
+  appCount() { return Apps.count(); },
+  pcGet() { return JSON.stringify(pcState()); },
+  pcSet(k, v) { if (PCSET[k]) PCSET[k](v); return JSON.stringify(pcState()); },
+  pcAct(k) { if (PCACT[k]) PCACT[k](); return 'ok'; },
   exists(p) { return Apps.exists(p); },
   dbQuery(sql, args) {
     try { return JSON.stringify(db.query(sql, JSON.parse(args))); } catch (e) { return JSON.stringify({ error: e.message || 'erro' }); }
@@ -265,18 +332,16 @@ ipcMain.on('native:async', (e, name, args) => {
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 
 app.whenReady().then(() => {
-  const ud = app.getPath('userData');
-  fs.mkdirSync(ud, { recursive: true });
-  prefsFile = path.join(ud, 'prefs.json');
-  stateFile = path.join(ud, 'window.json');
-  imgDir = path.join(ud, 'img');
-  loadPrefs();
-  db = new Db(path.join(ud, 'vortex.db'));
+  fs.mkdirSync(udir, { recursive: true });
+  db = new Db(path.join(udir, 'vortex.db'));
   if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
   Apps.refresh(); // varre os programas em segundo plano
   createWindow();
+  if (prefs.tray) setTray(true);
+  if (prefs.gshort) setShortcut(true);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-app.on('before-quit', () => { if (db) db.close(); });
+app.on('window-all-closed', () => { if (process.platform !== 'darwin' && !(prefs.tray && tray)) app.quit(); });
+app.on('before-quit', () => { quitting = true; if (db) db.close(); });
+app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch (e) { /* ignora */ } });

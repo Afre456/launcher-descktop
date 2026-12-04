@@ -1,0 +1,7 @@
+/* Temas do VORTEX: só redefinem as variáveis de superfície. O padrão está em :root (index.html). */
+:root[data-theme="amoled"]{--bg:#000;--bgrgb:0,0,0;--shade:0,0,0;--card:#0c0c0e;--s1:#0a0a0c;--s2:#000;--s3:#0b0b0d;--s4:#070709;--s5:#10151c;--s6:#101014;--s7:#16161b;--s8:#0d0d10;--bd:#1b1b21;--bd2:#24242b;--bd3:#34343d;--mu:#8e96a3}
+:root[data-theme="grafite"]{--bg:#121316;--bgrgb:18,19,22;--shade:14,15,18;--card:#1d1f24;--s1:#1a1c21;--s2:#121316;--s3:#17191d;--s4:#15171b;--s5:#232830;--s6:#1f2126;--s7:#26292f;--s8:#1b1d22;--bd:#2c2f36;--bd2:#383c44;--bd3:#4a4f59;--mu:#9a9fa9}
+:root[data-theme="meianoite"]{--bg:#0a0d1f;--bgrgb:10,13,31;--shade:6,8,22;--card:#161b38;--s1:#10152e;--s2:#0a0d1f;--s3:#0e1229;--s4:#0c1024;--s5:#1a2250;--s6:#151a3a;--s7:#1c2347;--s8:#12173a;--bd:#232a55;--bd2:#2e3769;--bd3:#43508c;--mu:#8f98c0}
+:root[data-theme="floresta"]{--bg:#0a1410;--bgrgb:10,20,16;--shade:6,14,10;--card:#14241c;--s1:#101d17;--s2:#0a1410;--s3:#0d1914;--s4:#0c1612;--s5:#173a28;--s6:#14241c;--s7:#1a3024;--s8:#112119;--bd:#1f382c;--bd2:#2a4a3b;--bd3:#3e6a56;--mu:#86a698}
+:root[data-theme="vinho"]{--bg:#150b12;--bgrgb:21,11,18;--shade:16,6,12;--card:#27121f;--s1:#1e0f19;--s2:#150b12;--s3:#1a0d16;--s4:#170b13;--s5:#3a1830;--s6:#27121f;--s7:#321a29;--s8:#200f1b;--bd:#3a1c2f;--bd2:#4a2640;--bd3:#6b3a5c;--mu:#b08aa2}
+:root[data-theme="areia"]{--bg:#17130d;--bgrgb:23,19,13;--shade:17,13,8;--card:#2a2317;--s1:#211b11;--s2:#17130d;--s3:#1d1810;--s4:#19150e;--s5:#3a2f18;--s6:#2a2317;--s7:#33291a;--s8:#1f190f;--bd:#3a301d;--bd2:#4b3f27;--bd3:#6b5a38;--mu:#b3a387}

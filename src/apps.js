@@ -394,4 +394,7 @@ async function launchEmu(emu, mode, uri, romPath, template) {
   } catch (e) { return e.message || 'erro'; }
 }
 
-module.exports = { listApps, refresh, exists, launch, launchEmu, splitArgs, sleep };
+// Quantidade de programas já encontrados, sem esperar a varredura (-1 = ainda procurando).
+function count() { return cache ? cache.length : -1; }
+
+module.exports = { listApps, refresh, exists, launch, launchEmu, splitArgs, sleep, count };

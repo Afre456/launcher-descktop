@@ -2,9 +2,9 @@
 
 /* Chips de disco (valem em qualquer tamanho) */
 .disks{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
-.dk{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;border:1px solid #2b3a4e;background:#0d141d;color:var(--mu);font-weight:700;font-size:14px;cursor:pointer;transition:background .15s,color .15s}
+.dk{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;border:1px solid var(--bd2);background:var(--s2);color:var(--mu);font-weight:700;font-size:14px;cursor:pointer;transition:background .15s,color .15s}
 .dk small{font-size:12px;opacity:.75;font-weight:600}
-.dk:hover{color:var(--tx);border-color:#3a4c63}
+.dk:hover{color:var(--tx);border-color:var(--bd3)}
 .dk.on{background:var(--ac);border-color:var(--ac);color:#fff}
 .mh{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .mh h3{margin:0 0 12px}
@@ -23,14 +23,14 @@ label.chk{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;color:
 .at{display:flex;flex-direction:column;min-width:0;flex:1}
 .at b{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .at small{font-size:12px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-.atile{border:1px solid #243244;border-radius:10px;padding:10px 12px;background:#0f1722;border-bottom:1px solid #243244}
-.atile.on{border-color:var(--ac);background:#12263a}
+.atile{border:1px solid var(--bd);border-radius:10px;padding:10px 12px;background:var(--s4);border-bottom:1px solid var(--bd)}
+.atile.on{border-color:var(--ac);background:var(--s5)}
 .atile input[type=checkbox]{width:18px;height:18px;flex:0 0 auto}
 .atile img{width:44px;height:44px;border-radius:9px;flex:0 0 auto}
 
 @media (min-width:900px) and (min-height:560px){
   /* ---- Capas grandes, proporcionais à tela ---- */
-  #row{--cw:clamp(170px,min(36vh,18vw),460px);--pv:calc(var(--cw)*.12 + 26px);gap:calc(var(--cw)*.09);padding:var(--pv) calc(50vw - var(--cw)/2);margin:calc(var(--pv)*-.55) 0}
+  #row{--cw:calc(clamp(170px,min(36vh,18vw),460px) * var(--hs,1));--pv:calc(var(--cw)*.12 + 26px);gap:calc(var(--cw)*.09);padding:var(--pv) calc(50vw - var(--cw)/2);margin:calc(var(--pv)*-.55) 0}
   .card{border-radius:calc(var(--cw)*.04)}
   .card .nm{font-size:clamp(13px,calc(var(--cw)*.056),22px);padding:calc(var(--cw)*.14) 10px 12px}
   .card.add{font-size:calc(var(--cw)*.2)}
@@ -51,7 +51,7 @@ label.chk{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;color:
   #sheet,#msheet,#lsheet,#csheet,#asheet,#rsheet,#vsheet{align-items:center;background:rgba(0,0,0,.68);backdrop-filter:blur(3px)}
   #sheet .panel,#msheet .panel,#lsheet .panel,#csheet .panel,#asheet .panel,#rsheet .panel,#vsheet .panel{
     width:min(720px,92vw);max-height:90vh;border-radius:18px;padding:26px 30px;
-    box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px #243244;transform:translateY(22px) scale(.97)}
+    box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px var(--bd);transform:translateY(22px) scale(.97)}
   .panel h3{font-size:22px}
   .panel label{font-size:13px}
   input[type=text]{font-size:15px;padding:12px 14px}
@@ -60,7 +60,7 @@ label.chk{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;color:
   #msheet .panel{width:min(1280px,95vw);height:min(860px,90vh);display:flex;flex-direction:column;overflow:hidden}
   .mcols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:34px;flex:1;min-height:0}
   .mimp{display:flex;flex-direction:column;min-height:0}
-  .mkeys{border-left:1px solid #243244;padding-left:30px;overflow:auto}
+  .mkeys{border-left:1px solid var(--bd);padding-left:30px;overflow:auto}
   #imp.on{display:flex;flex-direction:column;flex:1;min-height:0}
   #msheet .agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px;align-content:start;flex:1;min-height:0;max-height:none;overflow:auto;padding-right:6px}
   #msheet .acts{justify-content:flex-end}
@@ -69,8 +69,8 @@ label.chk{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;color:
   /* Seletor de programa/emulador/jogo */
   #lsheet .panel{width:min(1000px,94vw);height:min(760px,88vh);display:flex;flex-direction:column}
   #ll{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px;align-content:start;flex:1;min-height:0;max-height:none!important;overflow:auto}
-  #ll .ap{border:1px solid #243244;border-radius:10px;padding:9px 12px;background:#0f1722}
-  #ll .ap:hover{border-color:var(--ac);background:#12263a}
+  #ll .ap{border:1px solid var(--bd);border-radius:10px;padding:9px 12px;background:var(--s4)}
+  #ll .ap:hover{border-color:var(--ac);background:var(--s5)}
   #ll .ap img{width:40px;height:40px}
   #lb,#lsheet .acts{justify-content:flex-end}
 
@@ -87,7 +87,7 @@ label.chk{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;color:
 
 /* Telas muito grandes (2K/4K) */
 @media (min-width:2200px) and (min-height:1200px){
-  #row{--cw:clamp(200px,min(36vh,18vw),620px)}
+  #row{--cw:calc(clamp(200px,min(36vh,18vw),620px) * var(--hs,1))}
   .info h2{font-size:48px}
   .top{padding:28px 60px}
 }
@@ -163,3 +163,8 @@ body.onpage #app,body.onpage #fx{opacity:0;transform:scale(.985);visibility:hidd
 @media (hover:hover){.gi:hover{transform:scale(1.03)}}
 
 @media (prefers-reduced-motion:reduce){.card.in,.atile,#ll .ap,.gi{animation:none}body.launching::after{animation:none;opacity:0}}
+
+/* Qualidade de efeitos "Baixa": sem desfoque nem movimento pesado de fundo */
+body.lowfx *{backdrop-filter:none!important}
+body.lowfx .bg{transition:opacity .25s ease!important;transform:none!important}
+body.lowfx .card .cv{transition:none}

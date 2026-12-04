@@ -10,7 +10,7 @@ const send = (name) => (...args) => { ipcRenderer.send('native:async', name, arg
 const api = {};
 ['apps', 'launch', 'launchEmu', 'exists', 'dbQuery', 'dbExec', 'dbBatch', 'dbInfo',
  'openUrl', 'dirName', 'folderName', 'listRoms', 'storageInfo', 'clearImages',
- 'installedPkgs', 'version'].forEach((n) => { api[n] = sync(n); });
+ 'installedPkgs', 'version', 'appCount', 'pcGet', 'pcSet', 'pcAct'].forEach((n) => { api[n] = sync(n); });
 ['request', 'saveFile', 'openFile', 'pickDir', 'pickFolder', 'pickRom',
  'cover', 'search', 'pickImage'].forEach((n) => { api[n] = send(n); });
 api.platform = process.platform;
