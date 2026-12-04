@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1118">
+<title>VORTEX</title>
+<style>
+:root{--ac:#1a9fff;--bg:#0b1118;--tx:#e8eef5;--mu:#8b9bb0;--card:#1a2330;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--tx);font-family:"Motiva Sans","Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow:hidden;overscroll-behavior:none}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+.bg{position:fixed;inset:0;background-size:cover;background-position:center;opacity:0;transform:scale(1.08);transition:opacity .2s ease,transform 1s ease;filter:saturate(1.15)}
+.bg.on{opacity:1;transform:scale(1)}
+.shade{position:fixed;inset:0;background:linear-gradient(180deg,rgba(8,12,18,.55) 0%,rgba(8,12,18,.1) 30%,rgba(8,12,18,.75) 65%,rgba(8,12,18,.97) 100%)}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#app{position:relative;height:100%;display:flex;flex-direction:column;padding:0 0 10px}
+.top{display:flex;align-items:center;justify-content:flex-end;gap:16px;padding:12px 18px;font-size:15px;font-weight:600;position:relative;z-index:6}
+.top .logo{margin-right:auto;font-size:15px;letter-spacing:.3px;color:var(--mu)}
+.bat{display:flex;align-items:center;gap:6px}
+.bat i{width:26px;height:12px;border:2px solid var(--tx);border-radius:3px;position:relative;display:block}
+.bat i b{position:absolute;inset:1px;background:#4cd964;border-radius:1px;width:70%}
+.bat i::after{content:"";position:absolute;right:-5px;top:2px;width:3px;height:4px;background:var(--tx);border-radius:0 2px 2px 0}
+.avatar{width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,var(--ac),#7a3cff);display:grid;place-items:center;font-size:18px;border:0;color:#fff}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:flex-end;min-height:0}
+.sect{padding:0 22px 8px;font-size:15px;font-weight:700;color:var(--tx);opacity:.9}
+#row{display:flex;align-items:center;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:52px calc(50vw - var(--cw)/2);margin:-30px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch;--cw:clamp(96px,22vh,170px)}
+#row::-webkit-scrollbar{display:none}
+.card{flex:0 0 var(--cw);height:calc(var(--cw)*1.5);border-radius:6px;background-size:cover;background-position:center;scroll-snap-align:center;position:relative;overflow:hidden;transform:scale(.88);opacity:.72;transition:transform .16s cubic-bezier(.2,.8,.2,1),opacity .16s,box-shadow .16s;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.card.sel{transform:scale(1.14);opacity:1;box-shadow:0 0 0 3px #fff,0 0 28px 4px var(--ac),0 14px 30px rgba(0,0,0,.6);z-index:2}
+.card .ini{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--cw)*.5);font-weight:800;color:rgba(255,255,255,.85);text-shadow:0 4px 18px rgba(0,0,0,.4)}
+.card .nm{position:absolute;left:0;right:0;bottom:0;padding:18px 8px 8px;font-size:12px;font-weight:700;text-align:center;background:linear-gradient(transparent,rgba(0,0,0,.8))}
+.card.add{background:rgba(255,255,255,.07);border:2px dashed rgba(255,255,255,.3);display:grid;place-items:center;font-size:40px;color:var(--mu)}
+.card.go{animation:go .28s ease forwards}
+@keyframes go{to{transform:scale(1.6);opacity:0}}
+.info{padding:0 22px;min-height:84px;display:flex;align-items:center;gap:14px;transition:opacity .3s}
+.info .t{flex:1;min-width:0}
+.info h2{margin:0;font-size:20px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.info p{margin:4px 0 0;font-size:13px;color:var(--mu)}
+.play{border:0;background:linear-gradient(180deg,#5ee37c,#2fae52);color:#05260f;font-weight:800;font-size:16px;padding:12px 26px;border-radius:6px;box-shadow:0 6px 18px rgba(47,174,82,.4);transition:transform .15s}
+.play:active{transform:scale(.94)}
+.tabs{display:flex;justify-content:center;gap:28px;padding:10px 0 6px;font-size:14px;font-weight:700;color:var(--mu)}
+.tabs button{background:none;border:0;color:inherit;font:inherit;padding:6px 4px;border-bottom:2px solid transparent;transition:color .2s,border-color .2s}
+.tabs button.on{color:var(--tx);border-color:var(--ac)}
+.hint{text-align:center;font-size:11px;color:var(--mu);opacity:.7;padding-bottom:4px}
+#sheet,#msheet,#lsheet,#csheet,#asheet,#rsheet,#vsheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .25s;z-index:10}
+#sheet.open,#msheet.open,#lsheet.open,#csheet.open,#asheet.open,#rsheet.open,#vsheet.open{opacity:1;pointer-events:auto}
+.panel{width:min(520px,100%);max-height:92%;overflow:auto;background:#141c27;border-radius:16px 16px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));transform:translateY(100%);transition:transform .35s cubic-bezier(.2,.8,.2,1);user-select:text}
+#sheet.open .panel,#msheet.open .panel,#lsheet.open .panel,#csheet.open .panel,#asheet.open .panel,#rsheet.open .panel,#vsheet.open .panel{transform:none}
+.panel h3{margin:0 0 12px;font-size:18px}
+label{display:block;font-size:12px;color:var(--mu);margin:12px 0 5px}
+input[type=text]{width:100%;padding:12px;border-radius:8px;border:1px solid #2b3a4e;background:#0d141d;color:var(--tx);font-size:16px}
+input[type=range]{width:100%}
+.row2{display:flex;gap:10px}
+.fbtn{flex:1;padding:12px;border-radius:8px;border:1px dashed #3a4c63;background:#0d141d;color:var(--tx);font-size:14px;text-align:center}
+.fbtn.ok{border-style:solid;border-color:#2fae52}
+.acts{display:flex;gap:10px;margin-top:18px}
+.acts button{flex:1;padding:13px;border-radius:8px;border:0;font-size:15px;font-weight:700}
+.b-s{background:var(--ac);color:#fff}.b-c{background:#243244;color:var(--tx)}.b-d{background:#5a1f26;color:#ffb3ba;flex:0 0 auto!important}
+.small{font-size:12px;color:var(--mu);margin-top:8px;line-height:1.4}
+#toast{position:fixed;left:50%;top:calc(60px + env(safe-area-inset-top,0px));transform:translate(-50%,-12px);max-width:70vw;background:#1d2836;padding:9px 16px;border-radius:18px;font-size:13px;line-height:1.3;text-align:center;opacity:0;transition:.25s;z-index:30;pointer-events:none}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media (orientation:landscape) and (max-height:520px){.top{padding:6px 18px}.sect,.hint{display:none}#row{--cw:clamp(90px,40vh,210px);padding-block:48px;margin-block:-30px}.info{min-height:60px}.tabs{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);padding:0;gap:22px;z-index:7}}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01s!important;animation-duration:.01s!important}}
+.ico{width:56%;border-radius:22%;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.apps{max-height:40vh;overflow:auto;margin-top:10px}
+.ap{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid #243244;font-size:15px;margin:0;color:var(--tx)}
+.ap img{width:36px;height:36px;border-radius:8px}
+.ap span{flex:1}
+.sel{width:100%;padding:12px;border-radius:8px;border:1px solid #2b3a4e;background:#0d141d;color:var(--tx);font-size:16px}
+#fadv input{margin-top:8px}
+.ap{cursor:pointer}
+.seg{display:flex;gap:8px;margin:10px 0 2px}
+.seg button{flex:1;padding:11px;border-radius:8px;border:1px solid #2b3a4e;background:#0d141d;color:var(--mu);font-size:14px;font-weight:700}
+.seg button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.card .cv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;display:block;pointer-events:none}
+.card.fit::before{content:"";position:absolute;inset:-12%;background:var(--fi) center/cover;filter:blur(16px) brightness(.7)}
+.card.fit .cv{object-fit:contain;object-position:center}
+.tabs2{display:flex;gap:8px;margin:2px 0 10px}
+.tabs2 button{flex:1;padding:10px;border-radius:8px;border:0;background:#0d141d;color:var(--mu);font-weight:700;font-size:14px}
+.tabs2 button.on{background:var(--ac);color:#fff}
+.grid{display:grid;gap:8px;margin-top:10px;max-height:50vh;overflow:auto;grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+.grid.gbg{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.gi{position:relative;border-radius:8px;overflow:hidden;border:2px solid transparent;background:#0d141d;cursor:pointer;aspect-ratio:2/3}
+.grid.gbg .gi{aspect-ratio:16/9}
+.gi img{width:100%;height:100%;object-fit:cover;display:block}
+.gi span{position:absolute;left:4px;bottom:4px;font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;background:rgba(0,0,0,.65)}
+.gi.busy{opacity:.45}
+.gi.chosen{border-color:#4cd964}
+.row2 input[type=text]{flex:1}
+.nav{position:fixed;top:50%;transform:translateY(-50%);width:46px;height:68px;border:0;border-radius:12px;background:rgba(0,0,0,.4);color:#fff;font-size:34px;line-height:1;z-index:6;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:transform .12s,background .2s}
+.nav:active{transform:translateY(-50%) scale(.9);background:rgba(0,0,0,.65)}
+.nav.l{left:calc(8px + env(safe-area-inset-left,0px))}
+.nav.r{right:calc(8px + env(safe-area-inset-right,0px))}
+</style>
+<link rel="stylesheet" href="css/nav.css">
+<link rel="stylesheet" href="css/achievements.css">
+<link rel="stylesheet" href="css/settings.css">
+<link rel="stylesheet" href="css/gamehub.css">
+<script src="js/db.js"></script>
+</head>
+<body>
+<div class="bg" id="b0"></div><div class="bg" id="b1"></div>
+<div class="shade"></div>
+<canvas id="fx"></canvas>
+<button class="nav l" id="bprev" aria-label="Jogo anterior">‹</button><button class="nav r" id="bnext" aria-label="Próximo jogo">›</button>
+<div id="app">
+  <div class="top">
+    <button class="mbtn" id="navbtn" aria-label="Abrir menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg></button>
+    <span class="logo"><b>VORTEX</b><small id="ver"></small></span>
+    <span id="clock">--:--</span>
+    <span class="bat"><i><b id="bl"></b></i></span>
+    <button class="avatar" id="mn" aria-label="Menu">☰</button>
+    <button class="avatar" id="cfg" aria-label="Adicionar jogo">+</button>
+  </div>
+  <div class="mid">
+    <div class="sect" id="sect">Jogos recentes</div>
+    <div id="row"></div>
+    <div class="info"><div class="t"><h2 id="tt">—</h2><p id="mt"></p></div><button class="play ghost" id="dt">Detalhes</button><button class="play" id="pl">Jogar</button></div>
+    <div class="tabs" id="tabs"><button data-t="rec" class="on">Recentes</button><button data-t="fav">Favoritos</button><button data-t="all">Todos</button></div>
+    <div class="hint">Setas, roda do mouse ou controle para navegar · Enter/clique para abrir · botão direito para editar</div>
+  </div>
+</div>
+<div id="sheet"><div class="panel">
+  <h3 id="sh">Editar jogo</h3>
+  <label>Nome</label><input type="text" id="fn" autocomplete="off">
+  <div class="seg"><button id="kapp" class="on">Programa / jogo de PC</button><button id="kemu">Jogo de emulador</button></div>
+  <div id="gapp"><button class="fbtn" id="bap" style="width:100%;margin-top:10px">Escolher programa instalado</button><label>Caminho do programa (ou link, ex.: steam://rungameid/220)</label><input type="text" id="fp" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <div id="gemu" style="display:none"><label>Emulador</label>
+  <select id="fe" class="sel"><option value="">Nenhum (abrir o app normal)</option><option value="yuzu">Eden / Yuzu / Ryujinx e derivados (Switch)</option><option value="ppsspp">PPSSPP (PSP)</option><option value="nether">PCSX2 (PS2)</option><option value="duck">DuckStation (PS1)</option><option value="custom">Outro emulador</option></select>
+  <button class="fbtn" id="be" style="width:100%;margin-top:8px">Escolher emulador instalado</button>
+  <input type="text" id="fep" placeholder="Caminho do emulador (.exe, .app ou executável)" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-top:8px">
+  <button class="fbtn" id="br" style="width:100%;margin-top:8px">Escolher disco/jogo</button>
+  <select id="fem" class="sel" style="margin-top:8px"><option value="view">Abrir o arquivo no emulador (padrão)</option><option value="args">Usar argumentos personalizados (avançado)</option></select>
+  <div id="fadv" style="display:none"><input type="text" id="fec" hidden><input type="text" id="fex" placeholder="Argumentos — use {rom} no lugar do jogo (ex.: -fullscreen -- {rom})" autocapitalize="off" spellcheck="false"></div>
+  </div>
+  <label>Cor do jogo</label><input type="range" id="fh" min="0" max="360">
+  <button class="fbtn" id="bnet" style="width:100%;margin-top:14px">Buscar capas e fundos (Steam + Twitch)</button>
+  <div class="small" id="bgst"></div>
+  <div class="row2" style="margin-top:10px"><button class="fbtn" id="bc">Escolher capa</button><button class="fbtn" id="bb">Escolher fundo</button></div>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="ff"> Favorito</label>
+  <div class="small">Dica: jogos da Steam entram pelo link steam://rungameid/ID (o ID aparece na URL da loja). As imagens ficam salvas só neste computador.</div>
+  <input type="file" id="fc" accept="image/*" hidden><input type="file" id="fg" accept="image/*" hidden>
+  <div class="acts"><button class="b-d" id="bd">Excluir</button><button class="b-c" id="bx">Cancelar</button><button class="b-s" id="bs">Salvar</button></div>
+</div></div>
+<div id="msheet"><div class="panel">
+  <h3>Biblioteca</h3>
+  <button class="fbtn" id="mi" style="width:100%">Importar apps instalados</button>
+  <label>Chave do SteamGridDB (grátis: steamgriddb.com, Preferências, API)</label>
+  <input type="text" id="mk" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <label>Twitch / IGDB: Client ID e Client Secret (grátis em dev.twitch.tv/console)</label>
+  <input type="text" id="mti" placeholder="Client ID" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <input type="text" id="mts" placeholder="Client Secret" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-top:8px">
+  <button class="fbtn" id="mc" style="width:100%;margin-top:10px">Buscar capas de todos os jogos sem capa</button>
+  <div class="small" id="ms"></div>
+  <div class="apps" id="al" style="display:none"></div>
+  <div class="acts"><button class="b-c" id="mx">Fechar</button><button class="b-s" id="ma" style="display:none">Adicionar selecionados</button></div>
+</div></div>
+<div id="lsheet"><div class="panel">
+  <h3 id="lt"></h3>
+  <input type="text" id="lf" placeholder="Filtrar" autocomplete="off">
+  <div class="apps" id="ll" style="max-height:44vh"></div>
+  <div class="acts" id="lb"></div>
+  <div class="acts"><button class="b-c" id="lx">Fechar</button></div>
+</div></div>
+<div id="csheet"><div class="panel" style="max-height:94%">
+  <h3>Capas e fundos</h3>
+  <div class="tabs2"><button id="tc" class="on">Capas</button><button id="tb">Fundos</button></div>
+  <div id="bgt" style="display:none">
+    <div class="small" style="margin:0 0 6px">Escolha um fundo para cada posição do celular:</div>
+    <div class="ori"><button id="op" class="on"><i id="opi"></i><span>Retrato</span><u id="opx">✕</u></button><button id="ol"><i id="oli"></i><span>Paisagem</span><u id="olx">✕</u></button></div>
+    <label id="bgpl" style="margin:4px 0 2px"></label><input type="range" id="bgpos" min="0" max="100" value="50">
+  </div>
+  <div class="row2"><input type="text" id="cq" placeholder="Nome do jogo" autocomplete="off"><button class="b-s" id="cgo" style="flex:0 0 auto;padding:0 18px;border:0;border-radius:8px;font-weight:700;color:#fff;background:var(--ac)">Buscar</button></div>
+  <div class="small" id="cs"></div>
+  <div class="grid" id="cg"></div>
+  <div class="acts"><button class="b-c" id="ccfg">Chaves (☰)</button><button class="b-c" id="cx">Fechar</button></div>
+</div></div>
+<section class="page" id="pg-ach" aria-hidden="true"><div class="ph"><button class="mbtn" data-menu aria-label="Abrir menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg></button><h1>Achievements</h1></div><div class="pb" id="ach-body"></div></section>
+<section class="page" id="pg-set" aria-hidden="true"><div class="ph"><button class="mbtn" data-menu aria-label="Abrir menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg></button><h1>Settings</h1></div><div class="pb" id="set-body"></div></section>
+<section class="page" id="pg-game" aria-hidden="true"><div class="ph"><button class="mbtn" id="gback" aria-label="Voltar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button><h1 id="gtitle">Jogo</h1></div><div class="pb" id="gbody"></div></section>
+<section class="page" id="pg-hub" aria-hidden="true"><div class="pb" id="hubbody"></div></section>
+<div id="hview"><img alt=""></div>
+<div id="edge"></div>
+<div id="scrim"></div>
+<nav id="side" aria-label="Navegação"><div class="sin">
+  <button class="stg" id="sidetg" aria-label="Expandir ou recolher o menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+  <div class="its">
+    <button class="it on" data-p="home" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg><span>Home</span></button>
+    <button class="it" data-p="achievements" aria-label="Achievements"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg><span>Achievements</span></button>
+    <button class="it" data-p="settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg><span>Settings</span></button>
+  </div>
+</div></nav>
+<div id="asheet"><div class="panel">
+  <h3>Nova conquista personalizada</h3>
+  <label>Nome</label><input type="text" id="fa_name" maxlength="60" autocomplete="off">
+  <label>Descrição</label><input type="text" id="fa_desc" maxlength="140" autocomplete="off">
+  <label>Pontuação (opcional)</label><input type="number" id="fa_pts" min="0" max="10000" inputmode="numeric">
+  <label style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="fa_sec"> Conquista secreta (a descrição só aparece ao desbloquear)</label>
+  <div class="small">Conquistas personalizadas são criadas por você, ficam só neste aparelho e não são oficiais.</div>
+  <div class="acts"><button class="b-c" id="fa_cancel">Cancelar</button><button class="b-s" id="fa_save">Criar</button></div>
+</div></div>
+<div id="rsheet"><div class="panel">
+  <h3>Identificar no RetroAchievements</h3>
+  <div class="small" id="rs_info"></div>
+  <label>Nome do jogo</label><input type="text" id="rs_q" autocomplete="off">
+  <label>Console</label><select id="rs_c" class="sel2" style="width:100%;max-width:100%"></select>
+  <button class="bt" id="rs_go" style="width:100%">Buscar</button>
+  <div class="apps" id="rs_list"></div>
+  <div class="acts"><button class="b-c" id="rs_x">Fechar</button></div>
+</div></div>
+<div id="vsheet"><div class="panel" style="max-height:94%">
+  <h3>Visual do jogo</h3>
+  <div class="tabs2"><button data-vk="hero" class="on">Fundo</button><button data-vk="logo">Logo</button><button data-vk="icon">Ícone</button><button data-vk="game">Jogo</button></div>
+  <div class="row2"><input type="text" id="vq" placeholder="Nome do jogo" autocomplete="off"><button class="b-s" id="vgo" style="flex:0 0 auto;padding:0 18px;border:0;border-radius:8px;font-weight:700;color:#fff;background:var(--ac)">Buscar</button></div>
+  <div class="small" id="vst"></div>
+  <div class="grid hw" id="vg"></div>
+  <div class="acts"><button class="b-c" id="vclr">Remover</button><button class="b-c" id="vx">Fechar</button></div>
+</div></div>
+<div id="toast"></div>
+<script>
+(function(){
+var $=function(s){return document.querySelector(s)};
+var games=load(),tab='rec',sel=null,editing=null,tmp={},hue=205,layer=0;
+function seed(){return [["Exemplo: Ação",205],["Exemplo: Aventura",150],["Exemplo: Corrida",30],["Exemplo: Puzzle",290],["Exemplo: RPG",350]].map(function(a,i){return{id:"g"+i,name:a[0],pkg:"",hue:a[1],cover:"",bg:"",fav:i<2,last:0,plays:0}})}
+function load(){try{var v=JSON.parse(localStorage.getItem("bp_games"));if(Array.isArray(v)&&v.length)return v}catch(e){}var dg=(window.DB&&DB.available)?DB.loadGames():[];if(dg.length)return dg;return window.Native?[]:seed()}
+function save(){try{localStorage.setItem("bp_games",JSON.stringify(games))}catch(e){toast("Sem espaço para salvar a imagem")}if(window.DB)DB.syncGames(games)}
+function toast(m){var t=$("#toast");t.textContent=String(m).slice(0,140);t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(function(){t.classList.remove("on")},3200)}
+function list(){var l=games.slice();if(tab==="rec")l.sort(function(a,b){return(b.last||0)-(a.last||0)});else if(tab==="fav")l=l.filter(function(g){return g.fav});else l.sort(function(a,b){return a.name.localeCompare(b.name)});return l}
+function grad(h){return"linear-gradient(160deg,hsl("+h+" 70% 48%),hsl("+((h+50)%360)+" 60% 14%))"}
+function render(){
+  var row=$("#row");row.innerHTML="";var l=list();
+  l.forEach(function(g){
+    var c=document.createElement("div");c.className="card";c.dataset.id=g.id;
+    if(g.cover){var ci=document.createElement("img");ci.className="cv";ci.decoding="async";ci.alt="";ci.draggable=false;ci.src=g.cover;ci.onload=function(){var r=ci.naturalWidth/ci.naturalHeight;if(r>0.8||r<0.55){c.classList.add("fit");c.style.setProperty("--fi","url(\""+g.cover+"\")")}};c.appendChild(ci)}else{c.style.background=grad(g.hue);var s=document.createElement("span");s.className="ini";s.textContent=(g.name.replace(/^Exemplo:\s*/,"")[0]||"?").toUpperCase();if(g.icon){s.textContent="";var im=document.createElement("img");im.src=g.icon;im.className="ico";s.appendChild(im)}c.appendChild(s)}
+    if(!g.cover){var n=document.createElement("div");n.className="nm";n.textContent=g.name;c.appendChild(n)}
+    row.appendChild(c)});
+  var a=document.createElement("div");a.className="card add";a.dataset.id="__add";a.textContent="+";row.appendChild(a);
+  $("#sect").textContent={rec:"Jogos recentes",fav:"Favoritos",all:"Todos os jogos"}[tab];
+  if(!l.length){sel=null;$("#tt").textContent="Nada aqui ainda";$("#mt").textContent="Toque em ☰ para importar seus apps";return}
+  if(!sel||!l.some(function(g){return g.id===sel}))sel=l[0].id;
+  pick(sel,true,true)}
+function find(id){return games.filter(function(g){return g.id===id})[0]}
+function pick(id,scroll,instant){
+  if(id==="__add")return;sel=id;var g=find(id);if(!g)return;
+  [].forEach.call(document.querySelectorAll(".card"),function(c){c.classList.toggle("sel",c.dataset.id===id)});
+  $("#tt").textContent=g.name;
+  $("#mt").textContent=g.plays?("▶ "+g.plays+(g.plays>1?" aberturas":" abertura")+" · último acesso "+ago(g.last)):"▶ Ainda não aberto";
+  setBg(g);hue=g.hue;if(!window.bpAccent)document.documentElement.style.setProperty("--ac","hsl("+g.hue+" 85% 60%)");
+  if(scroll){var el=document.querySelector('.card[data-id="'+id+'"]');if(el){suppress=true;el.scrollIntoView({behavior:instant?"auto":"smooth",inline:"center",block:"nearest"});setTimeout(function(){suppress=false},instant?60:320)}}}
+function ago(t){var m=Math.round((Date.now()-t)/60000);if(m<1)return"agora";if(m<60)return"há "+m+" min";var h=Math.round(m/60);if(h<24)return"há "+h+" h";return"há "+Math.round(h/24)+" d"}
+function bgFor(g){var l=matchMedia("(orientation:landscape)").matches;return(l?g.bgL:g.bgP)||g.bg||g.bgL||g.bgP||""}
+function setBg(g){layer^=1;var n=$("#b"+layer),o=$("#b"+(layer^1)),bx=bgFor(g),im=bx||g.cover,land=matchMedia("(orientation:landscape)").matches;
+  n.style.backgroundImage=im?'url("'+im+'")':grad(g.hue);n.style.backgroundPosition=bx?(land?"center "+(g.bgLy==null?50:g.bgLy)+"%":(g.bgPx==null?50:g.bgPx)+"% center"):"center";n.style.filter=im&&!bx?"blur(18px) saturate(1.3) brightness(.8)":"saturate(1.15)";
+  n.classList.remove("on");void n.offsetWidth;n.classList.add("on");o.classList.remove("on")}
+var suppress=false,st;
+$("#row").addEventListener("scroll",function(){if(suppress)return;clearTimeout(st);st=setTimeout(function(){var r=$("#row"),mid=r.getBoundingClientRect().left+r.clientWidth/2,best=null,bd=1e9;
+  [].forEach.call(r.children,function(c){var b=c.getBoundingClientRect(),d=Math.abs(b.left+b.width/2-mid);if(d<bd){bd=d;best=c}});
+  if(best&&best.dataset.id!==sel&&best.dataset.id!=="__add")pick(best.dataset.id,false)},30)},{passive:true});
+var lp=null,lpFired=false,sx=0;
+$("#row").addEventListener("pointerdown",function(e){var c=e.target.closest(".card");if(!c)return;lpFired=false;sx=e.clientX;
+  lp=setTimeout(function(){lpFired=true;if(navigator.vibrate)navigator.vibrate(20);if(c.dataset.id!=="__add")openEdit(c.dataset.id)},550)});
+["pointerup","pointercancel"].forEach(function(n){$("#row").addEventListener(n,function(){clearTimeout(lp)})});
+$("#row").addEventListener("pointermove",function(e){if(Math.abs(e.clientX-sx)>8)clearTimeout(lp)});
+$("#row").addEventListener("click",function(e){var c=e.target.closest(".card");if(!c||lpFired)return;
+  if(c.dataset.id==="__add")return openEdit(null);
+  if(c.dataset.id===sel)launch();else pick(c.dataset.id,true)});
+$("#pl").onclick=launch;$("#cfg").onclick=function(){openEdit(null)};
+$("#tabs").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;tab=b.dataset.t;[].forEach.call($("#tabs").children,function(x){x.classList.toggle("on",x===b)});sel=null;render()});
+function launch(){var g=find(sel);if(!g)return;var c=document.querySelector('.card[data-id="'+g.id+'"]');
+  var em=g.emu&&g.emu.pkg&&g.rom&&g.rom.uri;if(!g.pkg&&!em){toast("Abra o editor e informe o programa ou o emulador");return}
+  if(c)c.classList.add("go");g.last=Date.now();g.plays=(g.plays||0)+1;save();toast("Abrindo "+g.name+"…");
+  var p=(g.pkg||"").trim();
+  setTimeout(function(){if(c)c.classList.remove("go");if(window.Native){if(em){var md=g.emu.mode||"view";var rr=Native.launchEmu(g.emu.pkg,md,g.rom.uri,g.rom.path||"",g.emu.comp||"",g.emu.extra||"");if(rr!=="ok")toast("Emulador: "+rr)}else if(!Native.launch(p))toast("Programa não encontrado");render();return}
+    if(/^[a-z][a-z0-9+.-]*:\/\//i.test(p))location.href=p;
+    render()},280)}
+function openEdit(id){editing=id;tmp={};var g=id?find(id):{name:"",pkg:"",hue:Math.floor(Math.random()*360),fav:false,cover:"",bg:""};
+  $("#sh").textContent=id?"Editar jogo":"Novo jogo";$("#fn").value=g.name;$("#fp").value=g.pkg;$("#fh").value=g.hue;$("#ff").checked=!!g.fav;
+  $("#bc").classList.toggle("ok",!!g.cover);$("#bb").classList.toggle("ok",!!g.bg);
+  $("#bc").textContent=g.cover?"Capa definida ✓":"Escolher capa";$("#bb").textContent=g.bg?"Fundo definido ✓":"Escolher fundo";
+  fillEmu(g);tmp.bgL=g.bgL||"";tmp.bgP=g.bgP||"";tmp.bgPx=g.bgPx==null?50:g.bgPx;tmp.bgLy=g.bgLy==null?50:g.bgLy;updBgSt();$("#bd").style.display=id?"":"none";$("#sheet").classList.add("open")}
+function closeEdit(){$("#sheet").classList.remove("open")}
+$("#bx").onclick=closeEdit;$("#sheet").addEventListener("click",function(e){if(e.target.id==="sheet")closeEdit()});
+$("#bc").onclick=function(){$("#fc").click()};$("#bb").onclick=function(){$("#fg").click()};
+function shrink(file,mw,mh,cb){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var k=Math.min(1,mw/im.width,mh/im.height),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL("image/jpeg",.8))};im.src=r.result};r.readAsDataURL(file)}
+$("#fc").onchange=function(){var f=this.files[0];if(f)shrink(f,520,780,function(d){tmp.cover=d;$("#bc").textContent="Capa pronta ✓";$("#bc").classList.add("ok")})};
+$("#fg").onchange=function(){var f=this.files[0];if(f)shrink(f,1500,1500,function(d){tmp.bg=d;$("#bb").textContent="Fundo pronto ✓";$("#bb").classList.add("ok")})};
+$("#bs").onclick=function(){var n=$("#fn").value.trim();if(!n){toast("Dê um nome ao jogo");return}if(ek==="emu"&&(!$("#fep").value.trim()||!tmp.rom)){toast("Escolha o emulador e o disco do jogo");return}
+  var g=editing?find(editing):{id:"g"+Date.now(),plays:0,last:0,cover:"",bg:""};
+  g.name=n;g.pkg=$("#fp").value.trim();g.hue=+$("#fh").value;g.fav=$("#ff").checked;
+  if(tmp.cover)g.cover=tmp.cover;if(tmp.bg)g.bg=tmp.bg;g.bgL=tmp.bgL||"";g.bgP=tmp.bgP||"";g.bgPx=tmp.bgPx;g.bgLy=tmp.bgLy;readEmu(g);
+  if(!editing)games.push(g);save();sel=g.id;closeEdit();render()};
+$("#bd").onclick=function(){if(!confirm("Excluir este jogo da biblioteca?"))return;games=games.filter(function(g){return g.id!==editing});save();sel=null;closeEdit();render()};
+document.addEventListener("keydown",function(e){var l=list(),i=l.map(function(g){return g.id}).indexOf(sel);
+  if(e.key==="ArrowRight"&&i<l.length-1)pick(l[i+1].id,true);else if(e.key==="ArrowLeft"&&i>0)pick(l[i-1].id,true);else if(e.key==="Enter")launch()});
+function tick(){var d=new Date();$("#clock").textContent=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
+tick();setInterval(tick,15000);
+try{if(navigator.getBattery)navigator.getBattery().then(function(b){function u(){$("#bl").style.width=Math.round(b.level*100)+"%"}u();b.addEventListener("levelchange",u)})}catch(e){}
+var cv=$("#fx"),cx=cv.getContext("2d"),P=[],W,H;
+function rs(){var r=window.devicePixelRatio||1;W=cv.width=innerWidth*r;H=cv.height=innerHeight*r}
+rs();addEventListener("resize",rs);
+for(var i=0;i<46;i++)P.push({x:Math.random(),y:Math.random(),r:Math.random()*2.2+.6,v:Math.random()*.00035+.00008,s:Math.random()*.0002-.0001,a:Math.random()*.5+.2,p:Math.random()*6});
+var rm=matchMedia("(prefers-color-scheme: dark)")&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+function frame(t){if((window.bpPage&&window.bpPage!=="home")||window.bpFx===false){if(window.bpFx===false)cx.clearRect(0,0,W,H);if(!rm)requestAnimationFrame(frame);return}cx.clearRect(0,0,W,H);
+  P.forEach(function(q){q.y-=q.v*16;q.x+=q.s*16+Math.sin(t/2000+q.p)*.0003;if(q.y<-.02){q.y=1.02;q.x=Math.random()}
+    cx.globalAlpha=q.a*(.6+.4*Math.sin(t/900+q.p));cx.fillStyle="hsl("+hue+",90%,72%)";cx.shadowColor="hsl("+hue+",90%,60%)";cx.shadowBlur=10;
+    cx.beginPath();cx.arc(q.x*W,q.y*H,q.r*(window.devicePixelRatio||1),0,6.283);cx.fill()});
+  if(!rm)requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+var isApp=!!window.Native,found=[],q=[],tot=0,okc=0;
+function hash(s){var h=0;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h}
+function sm(o){$("#msheet").classList.toggle("open",o)}
+$("#mn").onclick=function(){$("#mk").value=localStorage.getItem("bp_key")||"";$("#mti").value=localStorage.getItem("bp_tid")||"";$("#mts").value=localStorage.getItem("bp_tsec")||"";sm(true)};
+$("#mx").onclick=function(){sm(false)};
+$("#msheet").addEventListener("click",function(e){if(e.target.id==="msheet")sm(false)});
+$("#mi").onclick=function(){if(!isApp){$("#ms").textContent="Disponível só no aplicativo.";return}
+  try{found=JSON.parse(Native.apps())}catch(e){$("#ms").textContent="Não foi possível ler os apps.";return}
+  var have={};games.forEach(function(g){have[g.pkg]=1});
+  found=found.filter(function(a){return!have[a.pkg]}).sort(function(a,b){return a.name.localeCompare(b.name)});
+  var al=$("#al");al.innerHTML="";al.style.display="block";
+  found.forEach(function(a,i){var r=document.createElement("label");r.className="ap";r.innerHTML='<input type="checkbox" data-i="'+i+'"><img alt=""><span></span>';r.querySelector("img").src=a.icon;r.querySelector("span").textContent=a.name;al.appendChild(r)});
+  $("#ma").style.display="";$("#ms").textContent=found.length+" apps encontrados. Marque os jogos."};
+$("#ma").onclick=function(){var n=0;games=games.filter(function(g){return g.pkg||!/^Exemplo/.test(g.name)});
+  [].forEach.call($("#al").querySelectorAll("input:checked"),function(c,k){var a=found[+c.dataset.i];games.push({id:"g"+Date.now()+"_"+k,name:a.name,pkg:a.pkg,icon:a.icon,hue:Math.abs(hash(a.pkg))%360,cover:"",bg:"",fav:false,last:0,plays:0});n++});
+  save();$("#al").style.display="none";$("#ma").style.display="none";$("#ms").textContent=n+" jogos adicionados. Agora busque as capas.";sel=null;render()};
+$("#mc").onclick=function(){var k=$("#mk").value.trim();if(!isApp){$("#ms").textContent="Disponível só no aplicativo.";return}
+  var ti=$("#mti").value.trim(),ts=$("#mts").value.trim();if(!k&&!(ti&&ts)){$("#ms").textContent="Cole a chave da Steam ou o Client ID e Secret da Twitch.";return}
+  localStorage.setItem("bp_key",k);localStorage.setItem("bp_tid",ti);localStorage.setItem("bp_tsec",ts);q=games.filter(function(g){return!g.cover&&g.pkg}).map(function(g){return g.id});tot=q.length;okc=0;
+  if(!q.length){$("#ms").textContent="Todos os jogos já têm capa.";return}nx()};
+function nx(){if(!q.length){$("#ms").textContent="Concluído: "+okc+" de "+tot+" capas.";save();sel=null;render();return}
+  var g=find(q[0]);$("#ms").textContent="Buscando "+g.name+" ("+(tot-q.length+1)+"/"+tot+")…";Native.cover(g.id,g.name,localStorage.getItem("bp_key")||"",localStorage.getItem("bp_tid")||"",localStorage.getItem("bp_tsec")||"")}
+window.onCover=function(id,c,err){var g=find(id);if(g&&c){g.cover=c;okc++}q.shift();save();
+  if(err&&/chave|credenciais/.test(err)){q=[];$("#ms").textContent="Credenciais inválidas.";return}nx()};
+var PRE={yuzu:{re:/eden|yuzu|citron|suyu|sudachi|torzu|ryujinx|kenji/i,pkg:"",mode:"args",comp:"",extra:"-f -g {rom}"},ppsspp:{re:/ppsspp/i,pkg:"",mode:"view",comp:"",extra:""},nether:{re:/pcsx2/i,pkg:"",mode:"args",comp:"",extra:"-batch -fullscreen -- {rom}"},duck:{re:/duckstation/i,pkg:"",mode:"args",comp:"",extra:"-fullscreen -- {rom}"}};
+function autoEmu(k){var p=PRE[k];if(!p||!window.Native)return;try{var a=JSON.parse(Native.apps()),m=a.filter(function(x){return p.re.test(x.name)})[0];if(m)$("#fep").value=m.pkg}catch(e){}}
+function showAdv(){$("#fadv").style.display=$("#fem").value==="args"?"block":"none"}
+function fillEmu(g){var e=g.emu||{};$("#fe").value=e.preset||"";$("#fep").value=e.pkg||"";$("#fem").value=e.mode||"view";$("#fec").value=e.comp||"";$("#fex").value=e.extra||"";tmp.rom=g.rom||null;setKind(e.pkg?"emu":"app");$("#br").textContent=g.rom?"Jogo: "+g.rom.name+" ✓":"Escolher disco/jogo";showAdv()}
+$("#fe").onchange=function(){var p=PRE[this.value];if(p){if(p.pkg)$("#fep").value=p.pkg;else if(!$("#fep").value.trim())autoEmu(this.value);$("#fem").value=p.mode;$("#fec").value=p.comp;$("#fex").value=p.extra}showAdv()};
+$("#fem").onchange=showAdv;
+function openList(title,items,pick,btns){
+  $("#lt").textContent=title;$("#lf").value="";
+  var bx=$("#lb");bx.innerHTML="";
+  (btns||[]).forEach(function(b){var e=document.createElement("button");e.className="b-c";e.textContent=b.t;e.onclick=b.f;bx.appendChild(e)});
+  function draw(){var f=$("#lf").value.toLowerCase(),l=$("#ll");l.innerHTML="";
+    var sh=items.filter(function(i){return i.n.toLowerCase().indexOf(f)>-1});
+    if(!sh.length){l.innerHTML='<div class="small">Nada encontrado.</div>';return}
+    sh.slice(0,300).forEach(function(i){var r=document.createElement("div");r.className="ap";
+      if(i.i){var im=document.createElement("img");im.alt="";im.src=i.i;r.appendChild(im)}
+      var s=document.createElement("span");s.textContent=i.n;r.appendChild(s);
+      r.onclick=function(){$("#lsheet").classList.remove("open");pick(i)};l.appendChild(r)})}
+  $("#lf").oninput=draw;draw();$("#lsheet").classList.add("open")}
+$("#lx").onclick=function(){$("#lsheet").classList.remove("open")};
+$("#be").onclick=function(){if(!isApp){toast("Disponível só no aplicativo");return}
+  var a;try{a=JSON.parse(Native.apps())}catch(e){toast("Não foi possível ler os apps");return}
+  a.sort(function(x,y){return x.name.localeCompare(y.name)});
+  openList("Escolha o emulador",a.map(function(x){return{n:x.name,p:x.pkg,i:x.icon}}),function(i){
+    var k="custom";for(var p in PRE)if(PRE[p].re.test(i.n))k=p;
+    $("#fe").value=k;$("#fep").value=i.p;if(PRE[k]){$("#fem").value=PRE[k].mode;$("#fec").value=PRE[k].comp;$("#fex").value=PRE[k].extra}showAdv()})};
+function setRom(r){tmp.rom=r;$("#br").textContent="Jogo: "+r.name+" ✓"}
+$("#br").onclick=function(){if(!isApp){toast("Disponível só no aplicativo");return}
+  var fn=Native.folderName();if(!fn){Native.pickFolder();return}
+  var r;try{r=JSON.parse(Native.listRoms())}catch(e){r=[]}
+  r.sort(function(a,b){return a.name.localeCompare(b.name)});
+  openList("Pasta: "+fn,r.map(function(x){return{n:x.name,u:x.uri,p:x.path}}),function(i){setRom({uri:i.u,path:i.p,name:i.n})},
+    [{t:"Trocar pasta",f:function(){$("#lsheet").classList.remove("open");Native.pickFolder()}},{t:"Arquivo avulso",f:function(){$("#lsheet").classList.remove("open");Native.pickRom()}}])};
+window.onFolder=function(){toast("Pasta salva");if(window.bpFolderCtx==="settings"){window.bpFolderCtx="";document.dispatchEvent(new Event("folderchange"));return}$("#br").click()};
+function step(d){var l=list(),i=l.map(function(g){return g.id}).indexOf(sel),j=i+d;if(i<0||j<0||j>=l.length)return;pick(l[j].id,true)}
+$("#bprev").onclick=function(){step(-1)};$("#bnext").onclick=function(){step(1)};
+window.onRom=function(uri,path,name){tmp.rom={uri:uri,path:path,name:name};$("#br").textContent="Jogo: "+name+" ✓"};
+function readEmu(g){if(ek==="emu"){var pk=$("#fep").value.trim();g.emu=pk?{preset:$("#fe").value,pkg:pk,mode:$("#fem").value,comp:$("#fec").value.trim(),extra:$("#fex").value.trim()}:null;g.rom=pk?(tmp.rom||null):null;g.pkg=""}else{g.emu=null;g.rom=null}}
+var ek="app",sid=0,pend=0,tot2=0,errs=[],ckind="cover",lastEl=null;
+function setKind(k){ek=k;$("#gapp").style.display=k==="app"?"block":"none";$("#gemu").style.display=k==="emu"?"block":"none";$("#kapp").classList.toggle("on",k==="app");$("#kemu").classList.toggle("on",k==="emu")}
+$("#kapp").onclick=function(){setKind("app")};$("#kemu").onclick=function(){setKind("emu")};
+$("#bap").onclick=function(){if(!isApp){toast("Disponível só no aplicativo");return}
+  var a;try{a=JSON.parse(Native.apps())}catch(e){toast("Não foi possível ler os apps");return}
+  a.sort(function(x,y){return x.name.localeCompare(y.name)});
+  openList("Escolha o app",a.map(function(x){return{n:x.name,p:x.pkg,i:x.icon}}),function(i){$("#fp").value=i.p;if(!$("#fn").value.trim())$("#fn").value=i.n})};
+function setTab(k){ckind=k;$("#tc").classList.toggle("on",k==="cover");$("#tb").classList.toggle("on",k==="bg");$("#cg").className="grid"+(k==="bg"&&bgo==="l"?" gbg":"");$("#bgt").style.display=k==="bg"?"block":"none";if(k==="bg")updBgSt()}
+function runSearch(){
+  var sg=localStorage.getItem("bp_key")||"",ti=localStorage.getItem("bp_tid")||"",ts=localStorage.getItem("bp_tsec")||"",hasT=!!(ti&&ts);
+  if(!sg&&!hasT){$("#cs").textContent="Configure a chave da Steam ou a da Twitch no menu ☰.";return}
+  var nm=$("#cq").value.trim();if(!nm){$("#cs").textContent="Digite o nome do jogo.";return}
+  sid++;pend=(sg?1:0)+(hasT?1:0);tot2=0;errs=[];$("#cg").innerHTML="";$("#cs").textContent="Buscando nas duas fontes…";
+  Native.search(sid,skind(),nm,sg,ti,ts)}
+window.onResults=function(id,k,src,items,err){if(id!==sid)return;pend--;
+  items.forEach(function(it){var d=document.createElement("div");d.className="gi";
+    var im=document.createElement("img");im.loading="lazy";im.alt="";im.src=it.t;
+    var b=document.createElement("span");b.textContent=src==="SteamGridDB"?"Steam":"Twitch";
+    d.appendChild(im);d.appendChild(b);
+    d.onclick=function(){lastEl=d;d.classList.add("busy");$("#cs").textContent="Baixando imagem…";pendO=bgo;Native.pickImage(k,it.u)};
+    $("#cg").appendChild(d)});
+  tot2+=items.length;if(err)errs.push(src+": "+err);
+  var e=errs.length?" ("+errs.join("; ")+")":"";
+  $("#cs").textContent=pend>0?"Buscando… "+tot2+" imagens":(tot2?tot2+" imagens. Toque para escolher."+e:"Nada encontrado"+(e||"."))};
+window.onPicked=function(k,url,err){if(lastEl)lastEl.classList.remove("busy");
+  if(err||!url){$("#cs").textContent="Falhou: "+(err||"imagem inválida");return}
+  if(k==="cover"){tmp.cover=url;$("#bc").textContent="Capa pronta \u2713";$("#bc").classList.add("ok")}else{if(pendO==="p")tmp.bgP=url;else tmp.bgL=url;updBgSt()}
+  [].forEach.call($("#cg").children,function(x){x.classList.remove("chosen")});if(lastEl)lastEl.classList.add("chosen");
+  $("#cs").textContent=(k==="cover"?"Capa":(pendO==="p"?"Fundo de retrato":"Fundo de paisagem"))+" escolhido. Troque de aba ou toque em Fechar."};
+$("#bnet").onclick=function(){var nm=$("#fn").value.trim();if(!isApp){toast("Disponível só no aplicativo");return}
+  if(!nm){toast("Digite o nome do jogo primeiro");return}
+  bgo=matchMedia("(orientation:landscape)").matches?"l":"p";$("#cq").value=nm;setTab("cover");$("#csheet").classList.add("open");runSearch()};
+$("#tc").onclick=function(){setTab("cover");runSearch()};$("#tb").onclick=function(){setTab("bg");runSearch()};
+$("#cgo").onclick=runSearch;$("#cx").onclick=function(){$("#csheet").classList.remove("open")};
+$("#ccfg").onclick=function(){$("#csheet").classList.remove("open");$("#mn").click()};
+window.bpEdit=function(id){openEdit(id)};window.bpSel=function(){return sel};window.bpLaunch=function(id){if(id)sel=id;launch()};
+window.bpRefreshAccent=function(){var g=find(sel);if(g)document.documentElement.style.setProperty("--ac","hsl("+g.hue+" 85% 60%)")};
+var bgo="p",pendO="p";
+function skind(){return ckind==="cover"?"cover":(bgo==="p"?"bgp":"bg")}
+function updBgSt(){
+  var p=tmp.bgP||"",l=tmp.bgL||"",px=tmp.bgPx==null?50:tmp.bgPx,ly=tmp.bgLy==null?50:tmp.bgLy;
+  $("#opi").style.backgroundImage=p?'url("'+p+'")':"none";$("#oli").style.backgroundImage=l?'url("'+l+'")':"none";
+  $("#opi").style.backgroundPosition=px+"% center";$("#oli").style.backgroundPosition="center "+ly+"%";
+  $("#op").classList.toggle("on",bgo==="p");$("#ol").classList.toggle("on",bgo==="l");
+  $("#opx").style.display=p?"inline":"none";$("#olx").style.display=l?"inline":"none";
+  $("#bgpos").value=bgo==="p"?px:ly;
+  $("#bgpl").textContent=bgo==="p"?"Posição horizontal da imagem no retrato":"Posição vertical da imagem na paisagem";
+  var st=$("#bgst");if(st)st.textContent="Fundos: retrato "+(p?"\u2713":"\u2014")+" \u00b7 paisagem "+(l?"\u2713":"\u2014")}
+function pickO(o){bgo=o;updBgSt();$("#cg").className="grid"+(ckind==="bg"&&o==="l"?" gbg":"");if(ckind==="bg")runSearch()}
+$("#op").onclick=function(){pickO("p")};$("#ol").onclick=function(){pickO("l")};
+$("#opx").onclick=function(e){e.stopPropagation();tmp.bgP="";updBgSt()};
+$("#olx").onclick=function(e){e.stopPropagation();tmp.bgL="";updBgSt()};
+$("#bgpos").oninput=function(){var v=+this.value;if(bgo==="p")tmp.bgPx=v;else tmp.bgLy=v;updBgSt()};
+try{matchMedia("(orientation:landscape)").addEventListener("change",function(){var g=find(sel);if(g)setBg(g)})}catch(e){}
+if(isApp&&!games.length)setTimeout(function(){$("#mn").click()},400);
+render();
+})();
+</script>
+<script src="js/achievements.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/retro.js"></script>
+<script src="js/gamehub.js"></script>
+<script src="js/xbox.js"></script>
+<script src="js/nav.js"></script>
+<script src="js/desktop.js"></script>
+</body>
+</html>
