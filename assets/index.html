@@ -97,6 +97,7 @@ input[type=range]{width:100%}
 <link rel="stylesheet" href="css/achievements.css">
 <link rel="stylesheet" href="css/settings.css">
 <link rel="stylesheet" href="css/gamehub.css">
+<link rel="stylesheet" href="css/desktop.css">
 <script src="js/db.js"></script>
 </head>
 <body>
@@ -144,21 +145,34 @@ input[type=range]{width:100%}
   <div class="acts"><button class="b-d" id="bd">Excluir</button><button class="b-c" id="bx">Cancelar</button><button class="b-s" id="bs">Salvar</button></div>
 </div></div>
 <div id="msheet"><div class="panel">
-  <h3>Biblioteca</h3>
-  <button class="fbtn" id="mi" style="width:100%">Importar apps instalados</button>
-  <label>Chave do SteamGridDB (grátis: steamgriddb.com, Preferências, API)</label>
-  <input type="text" id="mk" autocomplete="off" autocapitalize="off" spellcheck="false">
-  <label>Twitch / IGDB: Client ID e Client Secret (grátis em dev.twitch.tv/console)</label>
-  <input type="text" id="mti" placeholder="Client ID" autocomplete="off" autocapitalize="off" spellcheck="false">
-  <input type="text" id="mts" placeholder="Client Secret" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-top:8px">
-  <button class="fbtn" id="mc" style="width:100%;margin-top:10px">Buscar capas de todos os jogos sem capa</button>
-  <div class="small" id="ms"></div>
-  <div class="apps" id="al" style="display:none"></div>
+  <div class="mh"><h3>Biblioteca</h3><button class="b-c" id="mx2" aria-label="Fechar">✕</button></div>
+  <div class="mcols">
+    <section class="mimp">
+      <div class="mbar"><button class="fbtn" id="mi">Importar programas instalados</button><button class="fbtn" id="mre" style="flex:0 0 auto">↻ Procurar de novo</button></div>
+      <div class="small" id="ms"></div>
+      <div id="imp">
+        <div class="disks" id="ad"></div>
+        <div class="mtools"><input type="text" id="aq" placeholder="Filtrar programas pelo nome…" autocomplete="off" spellcheck="false"><label class="chk"><input type="checkbox" id="agame"> Só jogos (Steam e pastas de jogos)</label></div>
+        <div class="selbar"><button class="b-c" id="asel">Marcar todos os exibidos</button><button class="b-c" id="aclr">Limpar seleção</button><span id="acount"></span></div>
+        <div class="apps agrid" id="al"></div>
+      </div>
+    </section>
+    <aside class="mkeys">
+      <h4>Capas e fundos</h4>
+      <label>Chave do SteamGridDB (grátis: steamgriddb.com, Preferências, API)</label>
+      <input type="text" id="mk" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label>Twitch / IGDB: Client ID e Client Secret (grátis em dev.twitch.tv/console)</label>
+      <input type="text" id="mti" placeholder="Client ID" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <input type="text" id="mts" placeholder="Client Secret" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-top:8px">
+      <button class="fbtn" id="mc" style="width:100%;margin-top:12px">Buscar capas de todos os jogos sem capa</button>
+    </aside>
+  </div>
   <div class="acts"><button class="b-c" id="mx">Fechar</button><button class="b-s" id="ma" style="display:none">Adicionar selecionados</button></div>
 </div></div>
 <div id="lsheet"><div class="panel">
   <h3 id="lt"></h3>
   <input type="text" id="lf" placeholder="Filtrar" autocomplete="off">
+  <div class="disks" id="ld" style="display:none"></div>
   <div class="apps" id="ll" style="max-height:44vh"></div>
   <div class="acts" id="lb"></div>
   <div class="acts"><button class="b-c" id="lx">Fechar</button></div>
@@ -313,16 +327,56 @@ function sm(o){$("#msheet").classList.toggle("open",o)}
 $("#mn").onclick=function(){$("#mk").value=localStorage.getItem("bp_key")||"";$("#mti").value=localStorage.getItem("bp_tid")||"";$("#mts").value=localStorage.getItem("bp_tsec")||"";sm(true)};
 $("#mx").onclick=function(){sm(false)};
 $("#msheet").addEventListener("click",function(e){if(e.target.id==="msheet")sm(false)});
-$("#mi").onclick=function(){if(!isApp){$("#ms").textContent="Disponível só no aplicativo.";return}
-  try{found=JSON.parse(Native.apps())}catch(e){$("#ms").textContent="Não foi possível ler os apps.";return}
-  var have={};games.forEach(function(g){have[g.pkg]=1});
-  found=found.filter(function(a){return!have[a.pkg]}).sort(function(a,b){return a.name.localeCompare(b.name)});
-  var al=$("#al");al.innerHTML="";al.style.display="block";
-  found.forEach(function(a,i){var r=document.createElement("label");r.className="ap";r.innerHTML='<input type="checkbox" data-i="'+i+'"><img alt=""><span></span>';r.querySelector("img").src=a.icon;r.querySelector("span").textContent=a.name;al.appendChild(r)});
-  $("#ma").style.display="";$("#ms").textContent=found.length+" apps encontrados. Marque os jogos."};
+function diskLabel(k){return /^[A-Za-z]:$/.test(k)?"Disco "+k:k}
+function shortDir(d){d=String(d||"");return d.length>46?d.slice(0,18)+"…"+d.slice(-26):d}
+var impDisk="*",impQ="",impGame=false,picked={};
+function isGameApp(a){return a.src==="steam"||a.src==="pasta"}
+function srcName(k){return k==="steam"?"Steam":k==="pasta"?"Pastas de jogos":"Programas e atalhos"}
+function updCount(){var n=Object.keys(picked).length;$("#acount").textContent=n?n+" selecionado"+(n>1?"s":""):"";$("#ma").textContent=n?"Adicionar "+n+" selecionado"+(n>1?"s":""):"Adicionar selecionados"}
+function impVisible(){var q=impQ.toLowerCase();return found.filter(function(a){return(impDisk==="*"||(a.disk||"Outros")===impDisk)&&(!impGame||isGameApp(a))&&(!q||a.name.toLowerCase().indexOf(q)>-1)})}
+function drawImp(){
+  var cnt={},tot=0;found.forEach(function(a){if(impGame&&!isGameApp(a))return;var d=a.disk||"Outros";cnt[d]=(cnt[d]||0)+1;tot++});
+  if(impDisk!=="*"&&!cnt[impDisk])impDisk="*";
+  var ad=$("#ad");ad.innerHTML="";
+  function chip(k,label,n){var b=document.createElement("button");b.className="dk"+(impDisk===k?" on":"");b.innerHTML="<span></span><small></small>";b.firstChild.textContent=label;b.lastChild.textContent=n;b.onclick=function(){impDisk=k;drawImp()};ad.appendChild(b)}
+  chip("*","Todos",tot);Object.keys(cnt).sort().forEach(function(k){chip(k,diskLabel(k),cnt[k])});
+  var vis=impVisible(),al=$("#al");al.innerHTML="";
+  if(!vis.length){al.innerHTML='<div class="small" style="grid-column:1/-1">Nada encontrado com esse filtro.</div>';updCount();return}
+  var order={steam:0,pasta:1,menu:2},last="",shown=0;
+  function ro(k){return order[k]==null?2:order[k]}
+  vis.sort(function(x,y){return ro(x.src)-ro(y.src)||x.name.localeCompare(y.name)});
+  vis.slice(0,700).forEach(function(a){
+    if(a.src!==last){last=a.src;var h=document.createElement("div");h.className="agh";
+      h.textContent=srcName(a.src)+" · "+vis.filter(function(v){return v.src===a.src}).length;al.appendChild(h)}
+    var r=document.createElement("label");r.className="ap atile"+(picked[a.pkg]?" on":"");
+    r.innerHTML='<input type="checkbox"><img alt=""><span class="at"><b></b><small></small></span>';
+    var cb=r.querySelector("input");cb.checked=!!picked[a.pkg];
+    cb.onchange=function(){if(cb.checked)picked[a.pkg]=a;else delete picked[a.pkg];r.classList.toggle("on",cb.checked);updCount()};
+    r.querySelector("img").src=a.icon;r.querySelector("b").textContent=a.name;
+    r.querySelector("small").textContent=a.dir?shortDir(a.dir):diskLabel(a.disk||"");r.title=a.pkg;
+    al.appendChild(r);shown++});
+  if(vis.length>shown){var m=document.createElement("div");m.className="small";m.style.gridColumn="1/-1";m.textContent="Mostrando "+shown+" de "+vis.length+". Use o filtro para refinar.";al.appendChild(m)}
+  updCount()}
+function loadApps(force){
+  if(!isApp){$("#ms").textContent="Disponível só no aplicativo.";return}
+  $("#ms").textContent=force?"Procurando nos discos…":"Carregando programas…";
+  setTimeout(function(){
+    var a;try{a=JSON.parse(force?Native.apps(true):Native.apps())}catch(e){$("#ms").textContent="Não foi possível ler os programas.";return}
+    var have={};games.forEach(function(g){have[g.pkg]=1});
+    found=a.filter(function(x){return!have[x.pkg]});picked={};impDisk="*";
+    $("#imp").classList.add("on");$("#ma").style.display="";drawImp();
+    var nd={};found.forEach(function(x){nd[x.disk||"Outros"]=1});
+    $("#ms").textContent=found.length+" programas encontrados em "+Object.keys(nd).length+" disco(s). Escolha o disco, marque os jogos e clique em Adicionar."},40)}
+$("#mi").onclick=function(){loadApps(false)};
+$("#mre").onclick=function(){loadApps(true)};
+$("#aq").oninput=function(){impQ=this.value;drawImp()};
+$("#agame").onchange=function(){impGame=this.checked;drawImp()};
+$("#asel").onclick=function(){impVisible().forEach(function(a){picked[a.pkg]=a});drawImp()};
+$("#aclr").onclick=function(){picked={};drawImp()};
+$("#mx2").onclick=function(){sm(false)};
 $("#ma").onclick=function(){var n=0;games=games.filter(function(g){return g.pkg||!/^Exemplo/.test(g.name)});
-  [].forEach.call($("#al").querySelectorAll("input:checked"),function(c,k){var a=found[+c.dataset.i];games.push({id:"g"+Date.now()+"_"+k,name:a.name,pkg:a.pkg,icon:a.icon,hue:Math.abs(hash(a.pkg))%360,cover:"",bg:"",fav:false,last:0,plays:0});n++});
-  save();$("#al").style.display="none";$("#ma").style.display="none";$("#ms").textContent=n+" jogos adicionados. Agora busque as capas.";sel=null;render()};
+  found.forEach(function(a,k){if(!picked[a.pkg])return;games.push({id:"g"+Date.now()+"_"+k,name:a.name,pkg:a.pkg,icon:a.icon,hue:Math.abs(hash(a.pkg))%360,cover:"",bg:"",fav:false,last:0,plays:0});n++});
+  save();picked={};found=[];$("#imp").classList.remove("on");$("#ma").style.display="none";$("#ms").textContent=n+" jogos adicionados. Agora busque as capas.";sel=null;render()};
 $("#mc").onclick=function(){var k=$("#mk").value.trim();if(!isApp){$("#ms").textContent="Disponível só no aplicativo.";return}
   var ti=$("#mti").value.trim(),ts=$("#mts").value.trim();if(!k&&!(ti&&ts)){$("#ms").textContent="Cole a chave da Steam ou o Client ID e Secret da Twitch.";return}
   localStorage.setItem("bp_key",k);localStorage.setItem("bp_tid",ti);localStorage.setItem("bp_tsec",ts);q=games.filter(function(g){return!g.cover&&g.pkg}).map(function(g){return g.id});tot=q.length;okc=0;
@@ -339,21 +393,26 @@ $("#fe").onchange=function(){var p=PRE[this.value];if(p){if(p.pkg)$("#fep").valu
 $("#fem").onchange=showAdv;
 function openList(title,items,pick,btns){
   $("#lt").textContent=title;$("#lf").value="";
-  var bx=$("#lb");bx.innerHTML="";
+  var bx=$("#lb");bx.innerHTML="";var ld="*";
   (btns||[]).forEach(function(b){var e=document.createElement("button");e.className="b-c";e.textContent=b.t;e.onclick=b.f;bx.appendChild(e)});
+  var disks=[];items.forEach(function(i){if(i.d&&disks.indexOf(i.d)<0)disks.push(i.d)});disks.sort();
+  var dbox=$("#ld");dbox.style.display=disks.length>1?"flex":"none";
+  function chips(){dbox.innerHTML="";["*"].concat(disks).forEach(function(k){var b=document.createElement("button");b.className="dk"+(ld===k?" on":"");b.textContent=k==="*"?"Todos":diskLabel(k);b.onclick=function(){ld=k;chips();draw()};dbox.appendChild(b)})}
   function draw(){var f=$("#lf").value.toLowerCase(),l=$("#ll");l.innerHTML="";
-    var sh=items.filter(function(i){return i.n.toLowerCase().indexOf(f)>-1});
+    var sh=items.filter(function(i){return i.n.toLowerCase().indexOf(f)>-1&&(ld==="*"||i.d===ld)});
     if(!sh.length){l.innerHTML='<div class="small">Nada encontrado.</div>';return}
-    sh.slice(0,300).forEach(function(i){var r=document.createElement("div");r.className="ap";
+    sh.slice(0,400).forEach(function(i){var r=document.createElement("div");r.className="ap";
       if(i.i){var im=document.createElement("img");im.alt="";im.src=i.i;r.appendChild(im)}
-      var s=document.createElement("span");s.textContent=i.n;r.appendChild(s);
+      var s=document.createElement("span");s.className="at";var b=document.createElement("b");b.textContent=i.n;s.appendChild(b);
+      if(i.s){var m=document.createElement("small");m.textContent=shortDir(i.s);s.appendChild(m)}
+      r.appendChild(s);
       r.onclick=function(){$("#lsheet").classList.remove("open");pick(i)};l.appendChild(r)})}
-  $("#lf").oninput=draw;draw();$("#lsheet").classList.add("open")}
+  $("#lf").oninput=draw;chips();draw();$("#lsheet").classList.add("open")}
 $("#lx").onclick=function(){$("#lsheet").classList.remove("open")};
 $("#be").onclick=function(){if(!isApp){toast("Disponível só no aplicativo");return}
   var a;try{a=JSON.parse(Native.apps())}catch(e){toast("Não foi possível ler os apps");return}
   a.sort(function(x,y){return x.name.localeCompare(y.name)});
-  openList("Escolha o emulador",a.map(function(x){return{n:x.name,p:x.pkg,i:x.icon}}),function(i){
+  openList("Escolha o emulador",a.map(function(x){return{n:x.name,p:x.pkg,i:x.icon,d:x.disk,s:x.dir}}),function(i){
     var k="custom";for(var p in PRE)if(PRE[p].re.test(i.n))k=p;
     $("#fe").value=k;$("#fep").value=i.p;if(PRE[k]){$("#fem").value=PRE[k].mode;$("#fec").value=PRE[k].comp;$("#fex").value=PRE[k].extra}showAdv()})};
 function setRom(r){tmp.rom=r;$("#br").textContent="Jogo: "+r.name+" ✓"}
@@ -374,7 +433,7 @@ $("#kapp").onclick=function(){setKind("app")};$("#kemu").onclick=function(){setK
 $("#bap").onclick=function(){if(!isApp){toast("Disponível só no aplicativo");return}
   var a;try{a=JSON.parse(Native.apps())}catch(e){toast("Não foi possível ler os apps");return}
   a.sort(function(x,y){return x.name.localeCompare(y.name)});
-  openList("Escolha o app",a.map(function(x){return{n:x.name,p:x.pkg,i:x.icon}}),function(i){$("#fp").value=i.p;if(!$("#fn").value.trim())$("#fn").value=i.n})};
+  openList("Escolha o app",a.map(function(x){return{n:x.name,p:x.pkg,i:x.icon,d:x.disk,s:x.dir}}),function(i){$("#fp").value=i.p;if(!$("#fn").value.trim())$("#fn").value=i.n})};
 function setTab(k){ckind=k;$("#tc").classList.toggle("on",k==="cover");$("#tb").classList.toggle("on",k==="bg");$("#cg").className="grid"+(k==="bg"&&bgo==="l"?" gbg":"");$("#bgt").style.display=k==="bg"?"block":"none";if(k==="bg")updBgSt()}
 function runSearch(){
   var sg=localStorage.getItem("bp_key")||"",ti=localStorage.getItem("bp_tid")||"",ts=localStorage.getItem("bp_tsec")||"",hasT=!!(ti&&ts);
