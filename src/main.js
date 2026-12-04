@@ -8,7 +8,7 @@ const Apps = require('./apps');
 const Img = require('./images');
 
 const VERSION = 'alpha0.0.15';
-if (process.env.VORTEX_TEST === '1') global.__vx = { Img: require('./images'), fs: require('fs') }; // gancho só para testes automatizados
+if (process.env.VORTEX_TEST === '1') global.__vx = { Img: require('./images'), fs: require('fs'), Apps: require('./apps') }; // gancho só para testes automatizados
 const UA = 'VORTEX/' + VERSION + ' (Desktop)';
 const INDEX = path.join(__dirname, '..', 'assets', 'index.html');
 
@@ -108,8 +108,8 @@ function walkRoms(dir, depth, out) {
 }
 
 const SYNC = {
-  async apps() {
-    const l = await Apps.listApps(false);
+  async apps(force) {
+    const l = await Apps.listApps(!!force);
     return JSON.stringify(l);
   },
   async installedPkgs() { return JSON.stringify((await Apps.listApps(false)).map((a) => a.pkg)); },
@@ -218,12 +218,12 @@ const ASYNC = {
       if (key) {
         try {
           const l = await Img.sgdbItems('cover', name, key);
-          if (l.length) c = await Img.saveImg(l[0].u, 600, id + '_c', imgDir);
+          if (l.length) c = await Img.saveImg(l[0].u, 900, id + '_c', imgDir);
         } catch (e) { err = e.message || 'erro'; }
       }
       if (!c && tid && tsec) {
         const l = Img.igdbItems('cover', await Img.igdbGames(name, tid, tsec));
-        if (l.length) { c = await Img.saveImg(l[0].u, 600, id + '_c', imgDir); err = ''; }
+        if (l.length) { c = await Img.saveImg(l[0].u, 900, id + '_c', imgDir); err = ''; }
       }
       if (!c && !err) err = 'sem resultado';
     } catch (e) { err = e.message || 'erro'; }
@@ -243,7 +243,7 @@ const ASYNC = {
   async pickImage(kind, url) {
     let d = '';
     let err = '';
-    try { d = await Img.saveImg(url, kind === 'cover' ? 600 : kind === 'logo' ? 800 : kind === 'icon' ? 256 : 1600, kind, imgDir); } catch (e) { err = e.message || 'erro'; }
+    try { d = await Img.saveImg(url, kind === 'cover' ? 900 : kind === 'logo' ? 800 : kind === 'icon' ? 256 : 1920, kind, imgDir); } catch (e) { err = e.message || 'erro'; }
     runJs('window.onPicked(' + q(kind) + ',' + q(d) + ',' + q(err) + ')');
   },
 };

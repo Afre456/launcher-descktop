@@ -46,6 +46,89 @@ function walk(dir, depth, exts, out) {
   }
 }
 
+
+const fsp = fs.promises;
+
+// Disco/volume de um caminho: "C:", "D:" (Windows), nome do volume (macOS/Linux) ou "Sistema".
+function driveOf(p) {
+  p = String(p || '');
+  if (isWin) { const m = /^([A-Za-z]):/.exec(p); return m ? m[1].toUpperCase() + ':' : 'Outros'; }
+  if (isMac) { const m = /^\/Volumes\/([^/]+)/.exec(p); return m ? m[1] : 'Macintosh HD'; }
+  const m = /^(?:\/mnt|\/media\/[^/]+|\/run\/media\/[^/]+)\/([^/]+)/.exec(p);
+  return m ? m[1] : 'Sistema';
+}
+
+const EXE_SKIP = /(unins|uninst|setup|install|redist|vcredist|vc_redist|dxsetup|dotnet|physx|crash|report|helper|updater|update|easyanticheat|eac_|battleye|beservice|cefsubprocess|ue4prereq|oalinst|notification|webhelper|sentry|cleanup|benchmark)/i;
+const DIR_SKIP = /^(redist|_commonredist|directx|dotnet|vcredist|__installer|crashreport|crashreporter|plugins|mono|engine|data|redistributables|prerequisites)$/i;
+const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+
+async function exesIn(dir, depth, out) {
+  if (out.length >= 60) return;
+  let ents;
+  try { ents = await fsp.readdir(dir, { withFileTypes: true }); } catch (e) { return; }
+  for (const e of ents) {
+    const p = path.join(dir, e.name);
+    if (e.isFile()) { if (/\.exe$/i.test(e.name) && !EXE_SKIP.test(e.name)) out.push(p); }
+    else if (e.isDirectory() && depth > 0 && !DIR_SKIP.test(e.name)) await exesIn(p, depth - 1, out);
+  }
+}
+
+// Escolhe o executável principal da pasta de um jogo: nome parecido com a pasta; senão, o maior.
+async function mainExe(dir, folderName) {
+  const list = [];
+  await exesIn(dir, 2, list);
+  if (!list.length) return null;
+  const fn = norm(folderName);
+  let best = null;
+  let bestScore = -1;
+  for (const f of list) {
+    const bn = norm(path.basename(f, '.exe'));
+    let size = 0;
+    try { size = (await fsp.stat(f)).size; } catch (e) { /* ignora */ }
+    const score = (bn && fn && (fn.includes(bn) || bn.includes(fn)) ? 1e12 : 0) + size - (/shipping|win64|x64/i.test(f) ? 0 : 0);
+    if (score > bestScore) { bestScore = score; best = f; }
+  }
+  return best;
+}
+
+async function existingDrives() {
+  const out = [];
+  const letters = 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+  await Promise.all(letters.map((l) => Promise.race([
+    fsp.access(l + ':\\').then(() => out.push(l + ':\\'), () => {}),
+    new Promise((r) => setTimeout(r, 2500)),
+  ])));
+  return out.sort();
+}
+
+const GAME_DIRS = ['Games', 'Jogos', 'Game', 'Epic Games', 'GOG Games', 'GOG Galaxy\\Games', 'XboxGames', 'Riot Games',
+  'Program Files\\Epic Games', 'Program Files\\EA Games', 'Program Files (x86)\\Origin Games',
+  'Program Files (x86)\\Ubisoft\\Ubisoft Game Launcher\\games', 'Program Files\\Ubisoft\\Ubisoft Game Launcher\\games'];
+
+// Jogos instalados em pastas comuns de cada disco (Windows): cada subpasta = um jogo.
+async function scanGameFolders() {
+  if (!isWin) return [];
+  const roots = [];
+  for (const d of await existingDrives()) {
+    for (const g of GAME_DIRS) {
+      const p = path.join(d, g);
+      try { if ((await fsp.stat(p)).isDirectory()) roots.push(p); } catch (e) { /* não existe */ }
+    }
+  }
+  const out = [];
+  for (const root of roots) {
+    let ents;
+    try { ents = await fsp.readdir(root, { withFileTypes: true }); } catch (e) { continue; }
+    for (const e of ents.slice(0, 300)) {
+      if (!e.isDirectory() || e.name.startsWith('.') || /^(common|redist|_commonredist|launcher|installer)$/i.test(e.name)) continue;
+      const dir = path.join(root, e.name);
+      const exe = await mainExe(dir, e.name);
+      if (exe) out.push({ name: e.name, pkg: exe, target: exe, disk: driveOf(exe), src: 'pasta', dir });
+    }
+  }
+  return out;
+}
+
 // ---------- Windows ----------
 async function scanWindows() {
   const dirs = [
@@ -66,7 +149,10 @@ async function scanWindows() {
     if (!target || !/\.(exe|bat|cmd)$/i.test(target)) continue;
     if (/^(unins|setup|install)/i.test(path.basename(target))) continue;
     const key = name.toLowerCase();
-    if (!seen.has(key)) seen.set(key, { name, pkg: f, target: fs.existsSync(target) ? target : f });
+    if (!seen.has(key)) {
+      const t = fs.existsSync(target) ? target : f;
+      seen.set(key, { name, pkg: f, target: t, disk: driveOf(t), src: 'menu', dir: path.dirname(t) });
+    }
   }
   return [...seen.values()];
 }
@@ -76,7 +162,7 @@ async function scanMac() {
   const files = [];
   ['/Applications', path.join(os.homedir(), 'Applications'), '/System/Applications', '/System/Applications/Utilities']
     .forEach((d) => walk(d, 1, [], files));
-  return files.map((f) => ({ name: path.basename(f, '.app'), pkg: f, target: f }));
+  return files.map((f) => ({ name: path.basename(f, '.app'), pkg: f, target: f, disk: driveOf(f), src: 'menu', dir: path.dirname(f) }));
 }
 
 // ---------- Linux ----------
@@ -137,7 +223,10 @@ async function scanLinux() {
     const o = parseDesktop(f);
     if (!o || o.Type !== 'Application' || o.NoDisplay === 'true' || o.Hidden === 'true' || !o.Name || !o.Exec) continue;
     const key = o.Name.toLowerCase();
-    if (!seen.has(key)) seen.set(key, { name: o.Name, pkg: f, icon: linuxIconData(o.Icon, o.Name) });
+    if (!seen.has(key)) {
+      const ex = (o.Exec.match(/^"?(\/[^\s"]+)/) || [])[1] || '';
+      seen.set(key, { name: o.Name, pkg: f, icon: linuxIconData(o.Icon, o.Name), disk: ex ? driveOf(ex) : 'Sistema', src: 'menu', dir: ex ? path.dirname(ex) : '' });
+    }
   }
   return [...seen.values()];
 }
@@ -171,9 +260,10 @@ function steamGames() {
       try {
         const t = fs.readFileSync(path.join(dir, n), 'utf8');
         const id = (t.match(/"appid"\s+"(\d+)"/) || [])[1];
+        const inst = (t.match(/"installdir"\s+"([^"]+)"/) || [])[1] || '';
         const nm = (t.match(/"name"\s+"([^"]+)"/) || [])[1];
         if (!id || !nm || /^Steamworks Common|^Proton |^Steam Linux Runtime/i.test(nm)) continue;
-        out.push({ name: nm, pkg: 'steam://rungameid/' + id, icon: letterIcon(nm) });
+        out.push({ name: nm, pkg: 'steam://rungameid/' + id, icon: letterIcon(nm), disk: driveOf(lib), src: 'steam', dir: path.join(dir, 'common', inst) });
       } catch (e) { /* ignora */ }
     }
   }
@@ -187,12 +277,24 @@ let pending = null;
 async function scan() {
   let list = [];
   try { list = isWin ? await scanWindows() : isMac ? await scanMac() : await scanLinux(); } catch (e) { list = []; }
+  try {
+    const have = new Set(list.map((a) => String(a.target || a.pkg).toLowerCase()));
+    const haveName = new Set(list.map((a) => a.name.toLowerCase()));
+    for (const g of await scanGameFolders()) {
+      if (have.has(g.target.toLowerCase()) || haveName.has(g.name.toLowerCase())) continue;
+      list.push(g);
+    }
+  } catch (e) { /* ignora */ }
   for (const a of list) {
     if (!a.icon) a.icon = await iconOf(a.target || a.pkg, a.name);
     delete a.target;
   }
-  try { list = list.concat(steamGames()); } catch (e) { /* ignora */ }
-  list.sort((a, b) => a.name.localeCompare(b.name));
+  try {
+    const steam = steamGames();
+    // esconde "Steam" duplicado do Menu Iniciar? não: mantém, só junta os jogos
+    list = list.concat(steam);
+  } catch (e) { /* ignora */ }
+  list.sort((x, y) => x.name.localeCompare(y.name));
   return list;
 }
 
@@ -202,9 +304,8 @@ function refresh() {
 }
 
 async function listApps(force) {
-  if (force || !cache) return refresh();
-  refresh(); // atualiza em segundo plano para a próxima chamada
-  return cache;
+  if (force) { cache = null; pending = null; return refresh(); }
+  return cache || refresh();
 }
 
 // ---------- abrir ----------
