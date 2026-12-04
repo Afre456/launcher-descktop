@@ -35,6 +35,22 @@ document.addEventListener("mouseup",function(e){if(e.button===3){e.preventDefaul
 document.addEventListener("keydown",function(e){var t=e.target&&e.target.tagName;if(t==="INPUT"||t==="TEXTAREA"||t==="SELECT")return;
   if(e.key==="Enter"&&sheetOpen())e.stopImmediatePropagation()},true);
 
+/* segurar a seta: limita a velocidade para a animação acompanhar */
+var lastKey=0;
+document.addEventListener("keydown",function(e){
+  if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;
+  var t=e.target&&e.target.tagName;if(t==="INPUT"||t==="TEXTAREA"||t==="SELECT")return;
+  var now=performance.now();
+  if(e.repeat&&now-lastKey<95){e.stopImmediatePropagation();e.preventDefault();return}
+  lastKey=now},true);
+
+/* redimensionar a janela: mantém o jogo selecionado centralizado */
+var rzT=null;
+window.addEventListener("resize",function(){clearTimeout(rzT);rzT=setTimeout(function(){
+  var id=window.bpSel&&window.bpSel();if(!id)return;
+  var el=document.querySelector('.card[data-id="'+id+'"]');
+  if(el)el.scrollIntoView({behavior:"auto",inline:"center",block:"nearest"})},90)});
+
 /* controle: direcional/analógico = setas, A = Enter, B = voltar */
 var prev={},last=0;
 function poll(){
