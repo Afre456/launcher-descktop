@@ -101,6 +101,7 @@ input[type=range]{width:100%}
 <link rel="stylesheet" href="css/desktop.css">
 <link rel="stylesheet" href="css/themes.css">
 <link rel="stylesheet" href="css/filebrowser.css">
+<link rel="stylesheet" href="css/imgpick.css">
 <script src="js/db.js"></script>
 </head>
 <body>
@@ -181,16 +182,20 @@ input[type=range]{width:100%}
   <div class="acts"><button class="b-c" id="lx">Fechar</button></div>
 </div></div>
 <div id="csheet"><div class="panel" style="max-height:94%">
-  <h3>Capas e fundos</h3>
+  <div class="mh"><h3>Capas e fundos</h3><div class="ctools"><div class="seg" id="cvw"><button data-v="stack">Pilha</button><button data-v="grid">Grade</button></div><label class="swt"><input type="checkbox" class="tg" id="cpv"> Pré-visualizar</label></div></div>
   <div class="tabs2"><button id="tc" class="on">Capas</button><button id="tb">Fundos</button></div>
   <div id="bgt" style="display:none">
-    <div class="small" style="margin:0 0 6px">Escolha um fundo para cada posição do celular:</div>
+    <div class="small" style="margin:0 0 6px">Escolha um fundo para cada posição da tela:</div>
     <div class="ori"><button id="op" class="on"><i id="opi"></i><span>Retrato</span><u id="opx">✕</u></button><button id="ol"><i id="oli"></i><span>Paisagem</span><u id="olx">✕</u></button></div>
     <label id="bgpl" style="margin:4px 0 2px"></label><input type="range" id="bgpos" min="0" max="100" value="50">
   </div>
   <div class="row2"><input type="text" id="cq" placeholder="Nome do jogo" autocomplete="off"><button class="b-s" id="cgo" style="flex:0 0 auto;padding:0 18px;border:0;border-radius:8px;font-weight:700;color:#fff;background:var(--ac)">Buscar</button></div>
   <div class="small" id="cs"></div>
-  <div class="grid" id="cg"></div>
+  <div id="cbody"><div id="cleft"><div class="grid" id="cg"></div></div>
+    <aside class="cprev" id="cprev"><div class="cphd"><b>Pré-visualização</b><small id="cp-s"></small></div>
+      <div class="cpstage"><div class="cpempty" id="cp-empty">Clique em uma imagem para vê-la em tamanho grande. Dois cliques usam a imagem direto.</div><div class="cpframe" id="cp-frame" hidden><img id="cp-img" alt=""></div></div>
+      <div class="cpmeta" id="cp-meta"></div>
+      <div class="cpbtn"><button class="b-c" id="cp-back">Voltar</button><button class="b-s" id="cp-use" disabled>Usar esta imagem</button></div></aside></div>
   <div class="acts"><button class="b-c" id="ccfg">Chaves (☰)</button><button class="b-c" id="cx">Fechar</button></div>
 </div></div>
 <section class="page" id="pg-ach" aria-hidden="true"><div class="ph"><button class="mbtn" data-menu aria-label="Abrir menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg></button><h1>Achievements</h1></div><div class="pb" id="ach-body"></div></section>
@@ -457,12 +462,13 @@ $("#bap").onclick=function(){if(!isApp){toast("Disponível só no aplicativo");r
   openList("Escolha o app",a.map(function(x){return{n:x.name,p:x.pkg,i:x.icon,d:x.disk,s:x.dir}}),function(i){$("#fp").value=i.p;if(!$("#fn").value.trim())$("#fn").value=i.n},
     [{t:"Procurar no computador…",f:function(){$("#lsheet").classList.remove("open");
       FB.pick({mode:"file",title:"Escolher o programa ou jogo",exts:["exe","lnk","bat","appimage","sh"],extLabel:"Só programas",cb:function(p,n){$("#fp").value=p;if(!$("#fn").value.trim())$("#fn").value=n.replace(/\.[^.]+$/,"")}})}}])};
-function setTab(k){ckind=k;$("#tc").classList.toggle("on",k==="cover");$("#tb").classList.toggle("on",k==="bg");$("#cg").className="grid"+(k==="bg"&&bgo==="l"?" gbg":"");$("#bgt").style.display=k==="bg"?"block":"none";if(k==="bg")updBgSt()}
+function gridCls(land){$("#cg").className="grid"+(land?" gbg":"")+(window.IMGP?IMGP.extra():"");if(window.IMGP)IMGP.layout()}
+function setTab(k){ckind=k;$("#tc").classList.toggle("on",k==="cover");$("#tb").classList.toggle("on",k==="bg");gridCls(k==="bg"&&bgo==="l");$("#bgt").style.display=k==="bg"?"block":"none";if(k==="bg")updBgSt()}
 function runSearch(){
   var sg=localStorage.getItem("bp_key")||"",ti=localStorage.getItem("bp_tid")||"",ts=localStorage.getItem("bp_tsec")||"",hasT=!!(ti&&ts);
   if(!sg&&!hasT){$("#cs").textContent="Configure a chave da Steam ou a da Twitch no menu ☰.";return}
   var nm=$("#cq").value.trim();if(!nm){$("#cs").textContent="Digite o nome do jogo.";return}
-  sid++;pend=(sg?1:0)+(hasT?1:0);tot2=0;errs=[];$("#cg").innerHTML="";$("#cs").textContent="Buscando nas duas fontes…";
+  sid++;pend=(sg?1:0)+(hasT?1:0);tot2=0;errs=[];$("#cg").innerHTML="";if(window.IMGP)IMGP.reset();$("#cs").textContent="Buscando nas duas fontes…";
   Native.search(sid,skind(),nm,sg,ti,ts)}
 window.onResults=function(id,k,src,items,err){if(id!==sid)return;pend--;
   items.forEach(function(it){var d=document.createElement("div");d.className="gi";
@@ -470,11 +476,13 @@ window.onResults=function(id,k,src,items,err){if(id!==sid)return;pend--;
     var b=document.createElement("span");b.textContent=src==="SteamGridDB"?"Steam":"Twitch";
     d.appendChild(im);d.appendChild(b);
     d.onclick=function(){lastEl=d;d.classList.add("busy");$("#cs").textContent="Baixando imagem…";pendO=bgo;Native.pickImage(k,it.u)};
+    if(window.IMGP)IMGP.item(d,it,src,k);
     $("#cg").appendChild(d)});
+  if(window.IMGP)IMGP.layout();
   tot2+=items.length;if(err)errs.push(src+": "+err);
   var e=errs.length?" ("+errs.join("; ")+")":"";
-  $("#cs").textContent=pend>0?"Buscando… "+tot2+" imagens":(tot2?tot2+" imagens. Toque para escolher."+e:"Nada encontrado"+(e||"."))};
-window.onPicked=function(k,url,err){if(lastEl)lastEl.classList.remove("busy");
+  $("#cs").textContent=pend>0?"Buscando… "+tot2+" imagens":(tot2?tot2+" imagens. Clique para escolher; deixe o mouse sobre uma imagem para vê-la inteira."+e:"Nada encontrado"+(e||"."))};
+window.onPicked=function(k,url,err){if(lastEl)lastEl.classList.remove("busy");if(window.IMGP)IMGP.picked(err);
   if(err||!url){$("#cs").textContent="Falhou: "+(err||"imagem inválida");return}
   if(k==="cover"){tmp.cover=url;$("#bc").textContent="Capa pronta \u2713";$("#bc").classList.add("ok")}else{if(pendO==="p")tmp.bgP=url;else tmp.bgL=url;updBgSt()}
   [].forEach.call($("#cg").children,function(x){x.classList.remove("chosen")});if(lastEl)lastEl.classList.add("chosen");
@@ -498,7 +506,7 @@ function updBgSt(){
   $("#bgpos").value=bgo==="p"?px:ly;
   $("#bgpl").textContent=bgo==="p"?"Posição horizontal da imagem no retrato":"Posição vertical da imagem na paisagem";
   var st=$("#bgst");if(st)st.textContent="Fundos: retrato "+(p?"\u2713":"\u2014")+" \u00b7 paisagem "+(l?"\u2713":"\u2014")}
-function pickO(o){bgo=o;updBgSt();$("#cg").className="grid"+(ckind==="bg"&&o==="l"?" gbg":"");if(ckind==="bg")runSearch()}
+function pickO(o){bgo=o;updBgSt();gridCls(ckind==="bg"&&o==="l");if(ckind==="bg")runSearch()}
 $("#op").onclick=function(){pickO("p")};$("#ol").onclick=function(){pickO("l")};
 $("#opx").onclick=function(e){e.stopPropagation();tmp.bgP="";updBgSt()};
 $("#olx").onclick=function(e){e.stopPropagation();tmp.bgL="";updBgSt()};
@@ -515,6 +523,7 @@ render();
 <script src="js/xbox.js"></script>
 <script src="js/nav.js"></script>
 <script src="js/filebrowser.js"></script>
+<script src="js/imgpick.js"></script>
 <script src="js/desktop.js"></script>
 </body>
 </html>
