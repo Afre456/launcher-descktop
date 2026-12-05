@@ -102,6 +102,7 @@ input[type=range]{width:100%}
 <link rel="stylesheet" href="css/themes.css">
 <link rel="stylesheet" href="css/filebrowser.css">
 <link rel="stylesheet" href="css/imgpick.css">
+<link rel="stylesheet" href="css/coverflow.css">
 <script src="js/db.js"></script>
 </head>
 <body>
@@ -258,6 +259,7 @@ function render(){
     if(!g.cover){var n=document.createElement("div");n.className="nm";n.textContent=g.name;c.appendChild(n)}
     row.appendChild(c)});
   var a=document.createElement("div");a.className="card add";a.dataset.id="__add";a.textContent="+";row.appendChild(a);
+  if(window.CF)CF.attach(anim);
   $("#sect").textContent={rec:"Jogos recentes",fav:"Favoritos",all:"Todos os jogos"}[tab];
   if(!l.length){sel=null;$("#tt").textContent="Nada aqui ainda";$("#mt").textContent="Toque em ☰ para importar seus apps";return}
   if(!sel||!l.some(function(g){return g.id===sel}))sel=l[0].id;
@@ -271,6 +273,7 @@ function pick(id,scroll,instant){
   $("#mt").textContent=g.plays?("▶ "+g.plays+(g.plays>1?" aberturas":" abertura")+" · último acesso "+ago(g.last)):"▶ Ainda não aberto";
   if(chg&&$(".info .t").animate)$(".info .t").animate([{opacity:0,transform:"translateY(10px)"},{opacity:1,transform:"none"}],{duration:320,easing:"cubic-bezier(.22,1,.36,1)"});
   setBg(g);hue=g.hue;if(!window.bpAccent)document.documentElement.style.setProperty("--ac","hsl("+g.hue+" 85% 60%)");
+  if(scroll&&window.CF&&CF.active()){CF.goTo(id,instant);return}
   if(scroll){var el=document.querySelector('.card[data-id="'+id+'"]');if(el){suppress=true;el.scrollIntoView({behavior:instant?"auto":"smooth",inline:"center",block:"nearest"});setTimeout(function(){suppress=false},instant?60:320)}}}
 function ago(t){var m=Math.round((Date.now()-t)/60000);if(m<1)return"agora";if(m<60)return"há "+m+" min";var h=Math.round(m/60);if(h<24)return"há "+h+" h";return"há "+Math.round(h/24)+" d"}
 function bgFor(g){var l=matchMedia("(orientation:landscape)").matches;return(l?g.bgL:g.bgP)||g.bg||g.bgL||g.bgP||""}
@@ -493,7 +496,7 @@ $("#bnet").onclick=function(){var nm=$("#fn").value.trim();if(!isApp){toast("Dis
 $("#tc").onclick=function(){setTab("cover");runSearch()};$("#tb").onclick=function(){setTab("bg");runSearch()};
 $("#cgo").onclick=runSearch;$("#cx").onclick=function(){$("#csheet").classList.remove("open")};
 $("#ccfg").onclick=function(){$("#csheet").classList.remove("open");$("#mn").click()};
-window.bpEdit=function(id){openEdit(id)};window.bpSel=function(){return sel};window.bpLaunch=function(id){if(id)sel=id;launch()};
+window.bpEdit=function(id){openEdit(id)};window.bpSel=function(){return sel};window.bpCfPick=function(id){pick(id,false)};window.bpLaunch=function(id){if(id)sel=id;launch()};
 window.bpRefreshAccent=function(){var g=find(sel);if(g)document.documentElement.style.setProperty("--ac","hsl("+g.hue+" 85% 60%)")};
 var bgo="p",pendO="p";
 function skind(){return ckind==="cover"?"cover":(bgo==="p"?"bgp":"bg")}
@@ -524,6 +527,7 @@ render();
 <script src="js/nav.js"></script>
 <script src="js/filebrowser.js"></script>
 <script src="js/imgpick.js"></script>
+<script src="js/coverflow.js"></script>
 <script src="js/desktop.js"></script>
 </body>
 </html>

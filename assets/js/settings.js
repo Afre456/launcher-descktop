@@ -29,7 +29,7 @@ function apply(){
   window.bpPad=cfg.pad!==false;
   if(cfg.theme&&cfg.theme!=="padrao")r.dataset.theme=cfg.theme;else delete r.dataset.theme;
   r.style.setProperty("--dim",(Math.min(60,Math.max(0,+cfg.dim||0))/100).toFixed(2));
-  r.style.setProperty("--hs",({s:.82,m:1,l:1.22}[cfg.homesize]||1));
+  r.style.setProperty("--hs",1);
   var hex=cfg.accent==="custom"&&/^#[0-9a-f]{6}$/i.test(cfg.accentHex)?cfg.accentHex:(ACC[cfg.accent]||null);
   if(hex){window.bpAccent=hex;r.style.setProperty("--ac",hex)}
   else{window.bpAccent=null;if(window.bpRefreshAccent)window.bpRefreshAccent()}
@@ -152,7 +152,7 @@ function secAparencia(){
   var b=row("Tema",themeTiles(),"Muda o fundo e as superfícies do app","col")+
    row("Cor de destaque",swatches(),"Automática usa a cor de cada jogo")+
    row("Escurecer o fundo",'<span class="rg"><input type="range" min="0" max="60" step="5" value="'+(+cfg.dim||0)+'" data-range="dim"><b id="rv-dim">'+(+cfg.dim||0)+'%</b></span>',"Mais contraste para ler os textos sobre a arte do jogo")+
-   row("Tamanho das capas na Home",sel("homesize",cfg.homesize,[["auto","Automático"],["s","Pequenas"],["m","Médias"],["l","Grandes"]]));
+   row("Interface dos jogos",'<button class="bt ghost sm" data-gosec="interface" style="margin:0">Personalizar</button>',"Capas, reflexos, ângulo, profundidade e transições");
   if(isPC())b+=row("Zoom da interface",sel("pc.zoom",String(pcGet().zoom||1),[["0.8","80%"],["0.9","90%"],["1","100%"],["1.1","110%"],["1.25","125%"],["1.5","150%"]]),"Útil em telas 2K e 4K");
   b+=row("Qualidade dos efeitos",sel("quality",cfg.quality,[["high","Alta"],["med","Média"],["low","Baixa (melhor desempenho)"]]),"Partículas, brilho e desfoque do fundo")+
    tog("fx",window.bpFx!==false,"Partículas animadas")+
@@ -278,9 +278,133 @@ function secPastas(){
   ACHTAGS.forEach(function(r){b+=dirRow(r[0],r[1],r[2])});
   return b}
 
+
+/* ---- Interface dos jogos: carrossel 3D com prévia ao vivo ---- */
+function fmtv(v,u){return (u==="" ?String(v):v+u)}
+function cfRng(k,label,min,max,step,unit,hint){
+  var v=CF.cfg()[k];
+  return'<div class="rw rgw"><span>'+label+(hint?'<small class="hn">'+hint+'</small>':"")+'</span><span class="rg"><input type="range" data-cf="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+v+'"><b data-cfv="'+k+'" data-u="'+esc(unit)+'">'+fmtv(v,unit)+'</b><button class="rst" data-cfr="'+k+'" title="Restaurar padrão" aria-label="Restaurar padrão">↺</button></span></div>'}
+function cfTog(k,label,hint){return'<label class="rw"><span>'+label+(hint?'<small class="hn">'+hint+'</small>':"")+'</span><input type="checkbox" class="tg" data-cf="'+k+'"'+(CF.cfg()[k]?" checked":"")+'></label>'}
+function cfSel(k,label,opts,hint){var h='<div class="rw"><span>'+label+(hint?'<small class="hn">'+hint+'</small>':"")+'</span><select class="sel2" data-cf="'+k+'">';opts.forEach(function(o){h+='<option value="'+o[0]+'"'+(String(CF.cfg()[k])===o[0]?" selected":"")+'>'+o[1]+'</option>'});return h+'</select></div>'}
+function cfTiles(map,attr,curKey){
+  var h='<div class="cftiles">',cur=CF.cfg()[curKey];
+  Object.keys(map).forEach(function(k){var o=map[k];h+='<button class="cft'+(cur===k?" on":"")+'" data-'+attr+'="'+k+'"><b>'+esc(o.label)+'</b>'+(o.desc?'<small>'+esc(o.desc)+'</small>':"")+'</button>'});
+  return h+'</div>'}
+function secInterface(){
+  if(!window.CF)return'<div class="rw"><span>Carrossel indisponível</span></div>';
+  var c=CF.cfg(),b="";
+  b+=tog_cf_enabled();
+  b+='<div class="cfp" id="cf-pv"><div class="cfrow"></div><div class="cfbar"><b id="cf-pvl"></b><span class="cfbtns"><button data-cfpv="prev" title="Anterior" aria-label="Anterior">‹</button><button data-cfpv="auto" id="cf-auto" title="Reproduzir automaticamente">▶ Auto</button><button data-cfpv="next" title="Próxima" aria-label="Próxima">›</button></span></div></div>';
+  b+='<div class="sbh">Estilos prontos</div><div class="rw col"><span>Escolha um ponto de partida<small class="hn">Depois ajuste cada detalhe abaixo</small></span>'+cfTiles(CF.STYLES,"cfstyle","style")+'</div>';
+  b+='<div class="sbh">Capas e espaçamento</div>'+
+    cfRng("size","Tamanho das capas",50,170,5,"%","100% se ajusta à altura da janela")+
+    cfRng("selScale","Tamanho da capa selecionada",100,150,1,"%")+
+    cfRng("sideScale","Tamanho das capas de trás",40,100,1,"%")+
+    cfRng("scaleFall","Encolher a cada capa mais distante",0,30,1,"%")+
+    cfRng("gap","Espaço entre a selecionada e as vizinhas",-45,90,1,"%","Valores negativos fazem as capas se sobreporem")+
+    cfRng("step","Espaço entre as capas de trás",6,130,1,"%","Menor = mais juntas")+
+    cfRng("visible","Capas visíveis de cada lado",1,8,1,"")+
+    cfRng("align","Alinhar as capas de trás ao chão",0,100,1,"%")+
+    cfRng("lift","Levantar a capa selecionada",0,70,1,"px");
+  b+='<div class="sbh">Ângulo e profundidade</div>'+
+    cfRng("angle","Ângulo das capas de trás",0,85,1,"°")+
+    cfRng("depth","Profundidade (afastar as de trás)",0,600,5,"px")+
+    cfRng("persp","Perspectiva da câmera",300,3000,50,"px","Menor = mais dramático");
+  b+='<div class="sbh">Opacidade e escurecimento</div>'+
+    cfRng("sideOp","Opacidade da primeira vizinha",5,100,1,"%")+
+    cfRng("fade","Sumir a cada capa mais distante",0,60,1,"%")+
+    cfRng("dim","Escurecer as capas de trás",0,85,1,"%")+
+    cfRng("blurFar","Desfocar as capas distantes",0,10,0.5,"px");
+  b+='<div class="sbh">Reflexo no chão</div>'+
+    cfTog("refl","Reflexo das capas no chão")+
+    cfRng("reflI","Intensidade do reflexo",0,90,1,"%")+
+    cfRng("reflL","Tamanho do reflexo",10,100,1,"%")+
+    cfRng("reflO","Distância até o reflexo",0,40,1,"px")+
+    cfTog("floor","Chão brilhante")+
+    cfRng("floorGlow","Brilho colorido do chão",0,100,1,"%")+
+    cfRng("floorGloss","Brilho do piso (gloss)",0,100,1,"%");
+  b+='<div class="sbh">Reflexo nas capas</div>'+
+    cfRng("shine","Intensidade do brilho",0,70,1,"%","Faixa de luz que passa sobre a capa")+
+    cfRng("shineAngle","Ângulo do brilho",0,180,1,"°")+
+    cfTog("shineSweep","Brilho acompanha o movimento");
+  b+='<div class="sbh">Destaque da selecionada</div>'+
+    cfSel("ringColor","Cor da borda",[["white","Branca"],["accent","Cor de destaque"],["none","Sem borda"]])+
+    cfRng("ringW","Espessura da borda",0,8,1,"px")+
+    cfRng("glowI","Intensidade do brilho",0,100,1,"%")+
+    cfRng("glowS","Tamanho do brilho",0,90,1,"px");
+  b+='<div class="sbh">Transição entre as capas</div><div class="rw col"><span>Tipo de transição<small class="hn">Cada tipo é um conjunto de ajustes. Mexer em qualquer controle abaixo vira “Personalizada”</small></span>'+cfTiles(CF.TRANS,"cftrans","tType")+'</div>'+
+    cfRng("dur","Duração",40,2000,10,"ms")+
+    cfRng("speed","Velocidade geral",25,300,5,"%","Multiplica a duração: 200% = metade do tempo")+
+    cfSel("ease","Curva de movimento",[["out","Suave (desacelera)"],["expo","Rápida e suave"],["inout","Acelera e desacelera"],["sine","Senoidal"],["linear","Linear"],["spring","Mola (balança)"],["bezier","Curva personalizada"]])+
+    '<div data-when="spring">'+cfRng("bounce","Balanço da mola",0,100,1,"%")+'</div>'+
+    '<div data-when="bezier">'+cfBz()+'</div>'+
+    cfRng("stagger","Atraso em cascata",0,200,5,"ms","Cada capa começa um pouco depois da anterior (onda)")+
+    cfRng("ghost","Transparência durante o movimento",0,90,1,"%","Efeito fantasma do vídeo")+
+    cfRng("compress","Juntar as capas durante o movimento",0,100,1,"%")+
+    cfRng("spin","Giro extra durante o movimento",0,90,1,"°")+
+    cfRng("hop","Salto das capas",0,120,1,"px")+
+    cfRng("pulse","Pulso de zoom na selecionada",0,40,1,"%")+
+    cfRng("mblur","Desfoque de movimento",0,14,0.5,"px")+
+    cfTog("intro","Capas entram em cascata ao abrir a Home");
+  b+='<div class="sbh">Teclado, mouse e controle</div>'+
+    cfRng("repeat","Intervalo ao segurar a seta / rolar a roda",30,300,5,"ms","Menor = navega mais rápido")+
+    cfRng("hold","Duração ao navegar rápido",20,100,1,"%","Encurta a transição quando você segue apertando");
+  b+='<div class="btrow"><button class="bt ghost sm" data-cfreset="1" style="margin:0 0 8px">Restaurar tudo ao padrão</button></div>';
+  return b}
+function tog_cf_enabled(){return cfTog("enabled","Carrossel 3D na Home","Desligado: volta a rolagem plana de antes")}
+function cfBz(){var z=CF.cfg().bz,h="";[["Ponto 1 · X",0,1],["Ponto 1 · Y",-.5,1.5],["Ponto 2 · X",0,1],["Ponto 2 · Y",-.5,1.5]].forEach(function(r,i){h+='<div class="rw rgw"><span>'+r[0]+'</span><span class="rg"><input type="range" data-cfbz="'+i+'" min="'+r[1]+'" max="'+r[2]+'" step="0.01" value="'+z[i]+'"><b data-cfbzv="'+i+'">'+(+z[i]).toFixed(2)+'</b></span></div>'});return h}
+
+var cfpv=null;
+function pvItems(){
+  var g=gamesArr().filter(function(x){return x.cover}).slice(0,7),out=g.map(function(x){return{n:x.name,cover:x.cover}});
+  var sample=[["Aventura","#2a6fb0","#0a1630"],["Corrida","#e0a020","#4a2a05"],["Ação","#c02030","#300510"],["Puzzle","#4cc43a","#0a3a14"],["Terror","#7a3cff","#1a0a40"],["Esporte","#19d3c5","#05302c"],["Luta","#e07a2a","#4a1a05"]];
+  for(var i=0;out.length<7;i++){var sm=sample[i%sample.length];out.push({n:sm[0],h:sm[1],h2:sm[2]})}
+  return out}
+function pvLabel(){
+  var l=document.getElementById("cf-pvl");if(!l||!cfpv)return;
+  var c=CF.cfg(),t=c.tType==="custom"?"Personalizada":(CF.TRANS[c.tType]?CF.TRANS[c.tType].label:"");
+  l.textContent=cfpv.items[cfpv.idx].n+" · "+t}
+function unmountPreview(){if(!cfpv)return;clearTimeout(cfpv.timer);if(cfpv.off)cfpv.off();try{cfpv.flow.destroy()}catch(e){}cfpv=null}
+function mountPreview(){
+  unmountPreview();
+  var host=document.getElementById("cf-pv");if(!host||!window.CF)return;
+  var row=host.querySelector(".cfrow"),items=pvItems();
+  items.forEach(function(it,i){
+    var c=document.createElement("div");c.className="card";c.dataset.id="p"+i;
+    if(it.cover){var im=document.createElement("img");im.className="cv";im.alt="";im.draggable=false;im.src=it.cover;c.appendChild(im)}
+    else{c.style.background="linear-gradient(160deg,"+it.h+","+it.h2+")";var sp=document.createElement("span");sp.className="ini";sp.textContent=it.n[0];c.appendChild(sp);var nm=document.createElement("div");nm.className="nm";nm.textContent=it.n;c.appendChild(nm)}
+    row.appendChild(c)});
+  var f=CF.create(row,{preview:true,onPick:function(id,idx){cfpv.idx=idx;pvLabel()}});
+  cfpv={flow:f,idx:2,dir:1,items:items,auto:ls("bp_cfauto")!=="0",timer:null,off:null};
+  f.attach(true);f.go(2,true);
+  cfpv.off=CF.onChange(function(){f.refresh();pvLabel()});
+  row.addEventListener("click",function(e){var c=e.target.closest(".card");if(!c||window._dragged||!cfpv)return;var i=f.indexOf(c.dataset.id);cfpv.idx=i;f.go(i);pvLabel()});
+  function paintAuto(){var b=document.getElementById("cf-auto");if(b){b.classList.toggle("on",cfpv&&cfpv.auto);b.textContent=cfpv&&cfpv.auto?"❚❚ Auto":"▶ Auto"}}
+  paintAuto();pvLabel();
+  function loop(){
+    if(!cfpv)return;
+    var vis=host.offsetParent!==null&&!document.hidden;
+    if(cfpv.auto&&vis)cfStep(0);
+    var c=CF.cfg();cfpv.timer=setTimeout(loop,Math.max(1000,c.dur/Math.max(.1,c.speed/100)+850))}
+  cfpv.timer=setTimeout(loop,1200)}
+function cfStep(dir){
+  if(!cfpv)return;var n=cfpv.items.length,i=cfpv.idx;
+  if(dir===0){if(i>=n-1)cfpv.dir=-1;else if(i<=0)cfpv.dir=1;dir=cfpv.dir}
+  i=Math.max(0,Math.min(n-1,i+dir));cfpv.idx=i;cfpv.flow.go(i);pvLabel()}
+function cfSync(){
+  var h=$("#set-body");if(!h||!window.CF)return;var c=CF.cfg();
+  [].forEach.call(h.querySelectorAll("[data-cf]"),function(el){var k=el.dataset.cf,v=c[k];
+    if(el.type==="checkbox")el.checked=!!v;else{el.value=v;var l=h.querySelector('[data-cfv="'+k+'"]');if(l)l.textContent=fmtv(v,l.dataset.u)}});
+  [].forEach.call(h.querySelectorAll("[data-cfbz]"),function(el){var i=+el.dataset.cfbz;el.value=c.bz[i];var l=h.querySelector('[data-cfbzv="'+i+'"]');if(l)l.textContent=(+c.bz[i]).toFixed(2)});
+  [].forEach.call(h.querySelectorAll("[data-cfstyle]"),function(b){b.classList.toggle("on",b.dataset.cfstyle===c.style)});
+  [].forEach.call(h.querySelectorAll("[data-cftrans]"),function(b){b.classList.toggle("on",b.dataset.cftrans===c.tType)});
+  [].forEach.call(h.querySelectorAll("[data-when]"),function(e){e.style.display=e.dataset.when===c.ease?"":"none"});
+  pvLabel()}
+
 /* ---- estrutura: menu lateral (PC) e seções recolhíveis (janela estreita) ---- */
 var SECS=[
  {id:"aparencia",t:"Aparência",ic:"✦",b:secAparencia,s:function(){return themeName()+" · "+({high:"efeitos altos",med:"efeitos médios",low:"efeitos baixos"}[cfg.quality]||"")}},
+ {id:"interface",t:"Interface dos jogos",ic:"◫",b:secInterface,s:function(){var c=window.CF?CF.cfg():null;return c?(c.enabled?(CF.STYLES[c.style]?CF.STYLES[c.style].label:"Personalizado")+" · "+(CF.TRANS[c.tType]?CF.TRANS[c.tType].label:"Transição personalizada"):"Carrossel 3D desligado"):""}},
  {id:"geral",t:"Geral",ic:"⚙",b:secGeral,s:function(){return"Idioma, inicialização e Achievements"}},
  {id:"pastas",t:"Pastas e diretórios",ic:"▤",pc:true,b:secPastas,s:function(){return"ROMs por console, jogos de PC e conquistas"}},
  {id:"pc",t:"Computador",ic:"▭",pc:true,b:secPC,s:function(){return"Inicialização, bandeja, atalhos e desempenho"}},
@@ -302,6 +426,7 @@ function fillSec(el){
   var x=secById(el.dataset.id);if(!x)return;
   var b=el.querySelector(".st-b");b.innerHTML=x.b();el.dataset.built="1";
   if(x.id==="jogos")fillJogosInfo();
+  if(x.id==="interface"){cfSync();mountPreview()}
   if(qv())filterSec(el)}
 function ensure(el){if(el&&el.dataset.built!=="1")fillSec(el)}
 function updSummaries(){
@@ -329,6 +454,7 @@ function doSearch(){
   if(!q)setCur(curSec)}
 
 function render(){
+  unmountPreview();
   var host=$("#set-body");if(!host)return;
   var list=secs();if(!secById(curSec)||(secById(curSec).pc&&!isPC()))curSec="aparencia";
   var nav='<div class="st-q"><input type="search" id="set-q" placeholder="Pesquisar configurações…" autocomplete="off" spellcheck="false"></div><nav class="st-nav">';
@@ -367,6 +493,11 @@ var host=$("#set-body");
 host.addEventListener("click",function(e){
   var t=e.target.closest("button");if(!t)return;
   if(t.dataset.nav){setCur(t.dataset.nav);return}
+  if(t.dataset.cfstyle){CF.applyStyle(t.dataset.cfstyle);cfSync();updSummaries();return}
+  if(t.dataset.cftrans){CF.applyTrans(t.dataset.cftrans);cfSync();updSummaries();if(cfpv)cfStep(cfpv.idx>=cfpv.items.length-1?-1:1);return}
+  if(t.dataset.cfr){var rk=t.dataset.cfr;CF.set(rk,CF.def()[rk]);cfSync();return}
+  if(t.dataset.cfreset){if(confirm("Restaurar toda a interface dos jogos ao padrão?")){CF.reset();cfSync();updSummaries()}return}
+  if(t.dataset.cfpv){var pk=t.dataset.cfpv;if(pk==="auto"){cfpv.auto=!cfpv.auto;lset("bp_cfauto",cfpv.auto?"1":"0");var ab=document.getElementById("cf-auto");if(ab){ab.classList.toggle("on",cfpv.auto);ab.textContent=cfpv.auto?"❚❚ Auto":"▶ Auto"}}else cfStep(pk==="next"?1:-1);return}
   if(t.dataset.gosec){openSec(t.dataset.gosec);return}
   if(t.dataset.dir){var tg=t.dataset.dir,lb=t.dataset.dl||"pasta",cur="";try{cur=Native.dirGet(tg)||""}catch(x){}
     FB.pick({mode:"dir",title:"Escolher pasta · "+lb,sub:"Abra a pasta e clique em Selecionar",start:cur,cb:function(p){var r=Native.dirSet(tg,p);if(r!=="ok")toast("Não foi possível salvar: "+r);else toast("Pasta salva");renderSec("pastas");renderSec("jogos");renderSec("priv")}});return}
@@ -404,6 +535,7 @@ host.addEventListener("click",function(e){
   else if(a==="releases"){var u="https://github.com/"+(cfg.repo||"").replace(/^\/+|\/+$/g,"")+"/releases";if(hasN()&&Native.openUrl&&Native.openUrl(u))return;toast("Não foi possível abrir o navegador")}});
 host.addEventListener("change",function(e){
   var t=e.target;
+  if(t.dataset.cf&&t.type!=="range"){var k2=t.dataset.cf,v2=t.type==="checkbox"?t.checked:(isNaN(+t.value)||t.value===""?t.value:+t.value);CF.set(k2,v2);cfSync();updSummaries();return}
   if(t.dataset.set){var k=t.dataset.set,v=t.type==="checkbox"?t.checked:t.value;
     if(k.indexOf("pc.")===0){var pv=t.type==="checkbox"?t.checked:(isNaN(+t.value)?t.value:+t.value);
       try{Native.pcSet(k.slice(3),pv)}catch(x){}
@@ -415,6 +547,11 @@ host.addEventListener("change",function(e){
 
 host.addEventListener("input",function(e){
   var t=e.target;
+  if(t.dataset.cf&&t.type==="range"){var ck=t.dataset.cf;CF.set(ck,+t.value);var cl=host.querySelector('[data-cfv="'+ck+'"]');if(cl)cl.textContent=fmtv(+t.value,cl.dataset.u);
+    [].forEach.call(host.querySelectorAll("[data-cftrans]"),function(b){b.classList.toggle("on",b.dataset.cftrans===CF.cfg().tType)});
+    [].forEach.call(host.querySelectorAll("[data-cfstyle]"),function(b){b.classList.toggle("on",b.dataset.cfstyle===CF.cfg().style)});return}
+  if(t.dataset.cfbz!=null&&t.dataset.cfbz!==""){var bi=+t.dataset.cfbz,bz=CF.cfg().bz.slice();bz[bi]=+t.value;CF.set("bz",bz);var bl=host.querySelector('[data-cfbzv="'+bi+'"]');if(bl)bl.textContent=(+t.value).toFixed(2);
+    [].forEach.call(host.querySelectorAll("[data-cftrans]"),function(b){b.classList.toggle("on",false)});return}
   if(t.dataset.range){cfg[t.dataset.range]=+t.value;apply();var l=document.getElementById("rv-"+t.dataset.range);if(l)l.textContent=t.value+"%";save();return}
   if(t.dataset.color){cfg[t.dataset.color]=t.value;cfg.accent="custom";apply();save();
     [].forEach.call(host.querySelectorAll(".swatches button,.swatches .cpick"),function(b){b.classList.toggle("on",b===t.parentNode)});return}

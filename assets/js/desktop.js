@@ -6,6 +6,7 @@ function sheetOpen(){return !!document.querySelector("#fb.open,#sheet.open,#cshe
 function key(k){document.dispatchEvent(new KeyboardEvent("keydown",{key:k,bubbles:true}))}
 function back(){return window.onBack?window.onBack():false}
 
+function cfRep(d){return window.CF&&CF.active()?CF.repeatMs():(d||110)}
 /* roda do mouse → rolagem horizontal do carrossel */
 var row=$("#row");
 if(row){
@@ -13,11 +14,11 @@ if(row){
     if(sheetOpen()||Math.abs(e.deltaY)<=Math.abs(e.deltaX))return;
     e.preventDefault();
     var dir=e.deltaY>0?"ArrowRight":"ArrowLeft";
-    if(!row._wt||performance.now()-row._wt>110){row._wt=performance.now();key(dir)}
+    if(!row._wt||performance.now()-row._wt>cfRep()){row._wt=performance.now();key(dir)}
   },{passive:false});
   /* arrastar com o mouse (o toque já rola nativamente) */
   var drag=null;
-  row.addEventListener("pointerdown",function(e){if(e.pointerType!=="mouse"||e.button!==0)return;drag={x:e.clientX,l:row.scrollLeft,m:false}});
+  row.addEventListener("pointerdown",function(e){if(window.CF&&CF.active())return;if(e.pointerType!=="mouse"||e.button!==0)return;drag={x:e.clientX,l:row.scrollLeft,m:false}});
   window.addEventListener("pointermove",function(e){if(!drag)return;var dx=e.clientX-drag.x;
     if(!drag.m&&Math.abs(dx)>8){drag.m=true;row.style.scrollSnapType="none"}
     if(drag.m)row.scrollLeft=drag.l-dx});
@@ -41,7 +42,7 @@ document.addEventListener("keydown",function(e){
   if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;
   var t=e.target&&e.target.tagName;if(t==="INPUT"||t==="TEXTAREA"||t==="SELECT")return;
   var now=performance.now();
-  if(e.repeat&&now-lastKey<95){e.stopImmediatePropagation();e.preventDefault();return}
+  if(e.repeat&&now-lastKey<cfRep(95)){e.stopImmediatePropagation();e.preventDefault();return}
   lastKey=now},true);
 
 /* redimensionar a janela: mantém o jogo selecionado centralizado */
